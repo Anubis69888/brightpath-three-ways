@@ -1,0 +1,28 @@
+# ChatBuddy Roadmap
+
+- [x] Add a dedicated /download page, install actions, branded icons, and guarded offline PWA support.
+- [x] Capture the browser install prompt before hydration and make Brave Android's direct-install limitation clear.
+- [ ] Verify real installation on a browser that exposes beforeinstallprompt; Brave Android requires its own Add to Home screen menu.
+- [x] Audit loading/error states and requirement coverage; guest ask flow and guest pages verified in browser. Member sign-up, profile edit, checkout and admin flows not re-tested.
+- [x] Restrict internal settings and inactive promotions; visitor access verified, basic scan clean.
+- [x] Requirement checklist saved to Files (ChatBuddy-requirements-checklist.md).
+- [ ] Privacy policy page — waits on the contact email.
+- [ ] Seed AI prompts and add delete buttons for packages/codes; notifications are not built.
+- [ ] PromptPay number and payee name are set; package prices still needed before a real payment test.
+- [x] Role visibility and guest identity fixed.
+- [ ] Guest AI rate limiting — waits on the user's tradeoff choice; 3 deep-scan findings about guest AI use stay open.
+
+- [x] Refresh all user and admin screens with a calmer visual system; verify desktop/mobile layouts, navigation, and fixture-based saved-answer interactions. Live AI/checkout and account write verification remain unavailable because the remixed backend has no settings, prompts, packages, or test profile.
+
+- [x] Add yes/no and quick answer selection, real AI responses, and saved result support; verify both flows.
+
+- [x] Enable Lovable Cloud (database, auth, storage)
+- [x] Design system + mascot/illustrations
+- [x] Auth: guest (anonymous) start, Google/Apple/email, guest -> account upgrade
+- [x] Schema: profiles, roles, wallet ledger, sessions/vault, packages, codes, orders/slips, settings, logs
+- [x] App pages 1-10 (splash, persona, profile, home, context, result, toolkits, vault, wallet, checkout)
+- [x] Real AI answers via Lovable AI gateway (credits deducted server-side)
+- [x] Admin pages 11-14 (analytics, prompt/model, packages/campaigns, users/moderation)
+- [x] Payments: PromptPay QR + slip upload reviewed by admin
+- [ ] Real card / TrueMoney payment provider (next step — needs user confirmation)
+- [ ] LINE login (not supported by Lovable Cloud)
