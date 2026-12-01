@@ -28,6 +28,7 @@ export type Database = {
           tokens_out: number
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cost_usd?: number
           created_at?: string
@@ -73,6 +74,7 @@ export type Database = {
           promptpay_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           borrow_amount?: number
           cost_deep?: number
@@ -117,6 +119,7 @@ export type Database = {
           kind: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           delta: number
@@ -143,6 +146,7 @@ export type Database = {
           free_used: number
           subject: string
         }
+        ComputedFields: never
         Insert: {
           day?: string
           free_used?: number
@@ -165,6 +169,7 @@ export type Database = {
           starts_at: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -203,6 +208,7 @@ export type Database = {
           total_thb: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           code?: string | null
@@ -253,6 +259,7 @@ export type Database = {
           sort: number
           theme: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           badge?: string | null
@@ -298,6 +305,7 @@ export type Database = {
           tone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           ban_reason?: string | null
@@ -343,6 +351,7 @@ export type Database = {
           max_uses: number
           used_count: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           amount: number
@@ -371,6 +380,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -390,6 +400,7 @@ export type Database = {
           system_prompt: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           label: string
@@ -407,30 +418,31 @@ export type Database = {
       sessions: {
         Row: {
           category: string
-          context: Json
+          context: NonNullable<Json>
           created_at: string
           credits_used: number
           id: string
           mode: string
           problem: string
           rating: string | null
-          result: Json
+          result: NonNullable<Json>
           saved: boolean
           scenario: string
           title: string
           tool: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
-          context?: Json
+          context?: NonNullable<Json>
           created_at?: string
           credits_used?: number
           id?: string
           mode?: string
           problem?: string
           rating?: string | null
-          result?: Json
+          result?: NonNullable<Json>
           saved?: boolean
           scenario?: string
           title?: string
@@ -439,14 +451,14 @@ export type Database = {
         }
         Update: {
           category?: string
-          context?: Json
+          context?: NonNullable<Json>
           created_at?: string
           credits_used?: number
           id?: string
           mode?: string
           problem?: string
           rating?: string | null
-          result?: Json
+          result?: NonNullable<Json>
           saved?: boolean
           scenario?: string
           title?: string
@@ -466,6 +478,7 @@ export type Database = {
           ip: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           detail?: string | null
@@ -494,6 +507,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -513,6 +527,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           borrowed?: number
@@ -532,7 +547,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_exists: { Args: never; Returns: boolean }
+      admin_exists: { Args: Record<PropertyKey, never>; Returns: boolean }
       apply_credit: {
         Args: {
           _delta: number
@@ -543,7 +558,7 @@ export type Database = {
         }
         Returns: number
       }
-      claim_first_admin: { Args: never; Returns: boolean }
+      claim_first_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       consume_free: {
         Args: { _limit: number; _subject: string }
         Returns: number
@@ -558,7 +573,7 @@ export type Database = {
         Returns: number
       }
       get_public_settings: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           borrow_amount: number
           cost_deep: number
