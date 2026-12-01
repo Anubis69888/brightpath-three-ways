@@ -4,7 +4,7 @@
   "short_name": "ChatBuddy",
   "description": "ผู้ช่วย AI ที่ช่วยคุณคิด ตัดสินใจ และหาทางออกในทุกวัน",
   "lang": "th",
-  "start_url": "/auth",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f9f7fc",
