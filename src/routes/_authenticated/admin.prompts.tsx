@@ -10,6 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAdminSettings } from "@/lib/queries";
 import { AI_MODELS } from "@/lib/types";
+import { Bot, Coins, Gift, Cpu, Wallet } from "lucide-react";
+import { AdminPageHeader, EmptyNote, ItemRow, Panel } from "@/components/admin/AdminUI";
 import type { Tables } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/_authenticated/admin/prompts")({
@@ -65,55 +67,55 @@ function PromptController() {
     <Input type="number" min={0} value={String(form?.[k] ?? 0)} onChange={(e) => form && setForm({ ...form, [k]: Math.max(0, parseInt(e.target.value || "0", 10)) })} />
   );
 
+  const saveBtn = <Button variant="hero" onClick={saveSettings} disabled={!form}>บันทึกการตั้งค่า</Button>;
   return (
-    <div>
-      <h1 className="mb-4 text-2xl text-foreground">จัดการ Prompt และราคาเครดิต</h1>
+    <div className="grid gap-4">
+      <AdminPageHeader eyebrow="ตั้งค่า AI" title="คำสั่ง โมเดล และราคา" hint="ตั้งค่าส่วนไหนแล้วกดบันทึกด้านล่าง มีผลทันที" />
 
-      {!settings.isLoading && !settings.data && <p className="mb-6 border-y border-border py-5 text-sm text-muted-foreground">ยังไม่มีค่าตั้งต้นของแอป</p>}
-      {!prompts.isLoading && (prompts.data?.length ?? 0) === 0 && <p className="mb-6 text-sm text-muted-foreground">ยังไม่มีรายการคำสั่ง AI</p>}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="grid gap-4 lg:col-span-2">
-          {(prompts.data ?? []).map((p) => (
-            <div key={p.key} className="border-b border-border pb-6">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm text-foreground">{p.label} <span className="text-xs text-muted-foreground">({p.key})</span></h2>
-                <span className="text-[11px] text-muted-foreground">แก้ล่าสุด {new Date(p.updated_at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}</span>
-              </div>
-              <textarea
-                value={drafts[p.key] ?? ""}
-                onChange={(e) => setDrafts({ ...drafts, [p.key]: e.target.value })}
-                rows={5}
-                maxLength={6000}
-                className="w-full resize-y rounded-lg border border-border bg-background p-3 text-sm outline-none focus:border-primary"
-              />
-              <div className="mt-2 flex justify-end">
-                <Button size="sm" onClick={() => savePrompt(p.key)} disabled={drafts[p.key] === p.system_prompt}>บันทึก Prompt</Button>
-              </div>
-            </div>
-          ))}
+      {!settings.isLoading && !settings.data && <EmptyNote>ยังไม่มีค่าตั้งต้นของแอป</EmptyNote>}
+
+      <Panel icon={Bot} title="คำสั่งของ AI" hint="กดแต่ละข้อเพื่อเปิดแก้ไข" count={prompts.data?.length}>
+        <div className="grid gap-2">
+          {!prompts.isLoading && (prompts.data?.length ?? 0) === 0 && <EmptyNote>ยังไม่มีรายการคำสั่ง AI</EmptyNote>}
+          {(prompts.data ?? []).map((p) => {
+            const dirty = drafts[p.key] !== p.system_prompt;
+            return (
+              <ItemRow key={p.key} title={p.label} meta={`แก้ล่าสุด ${new Date(p.updated_at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}`}
+                aside={dirty ? <span className="text-[11px] text-gold-foreground">ยังไม่บันทึก</span> : undefined}>
+                <textarea value={drafts[p.key] ?? ""} onChange={(e) => setDrafts({ ...drafts, [p.key]: e.target.value })} rows={7} maxLength={6000}
+                  className="w-full resize-y rounded-lg border border-border bg-background p-3 text-sm leading-relaxed outline-hidden focus:border-primary" />
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-muted-foreground">{(drafts[p.key] ?? "").length}/6000</span>
+                  <Button size="sm" onClick={() => savePrompt(p.key)} disabled={!dirty}>บันทึกคำสั่งนี้</Button>
+                </div>
+              </ItemRow>
+            );
+          })}
         </div>
+      </Panel>
 
-        {form && (
-          <div className="grid content-start gap-4">
-            <div className="grid gap-3 border-b border-border pb-5">
-              <h2 className="text-sm text-foreground">ราคาเครดิตต่อครั้ง</h2>
+      {form && (
+        <>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Panel icon={Coins} title="ราคาเหรียญต่อครั้ง">
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-1"><Label>แชททั่วไป</Label>{num("cost_general")}</div>
                 <div className="grid gap-1"><Label>วิเคราะห์ลึก</Label>{num("cost_deep")}</div>
                 <div className="grid gap-1"><Label>โหมดเฉพาะทาง</Label>{num("cost_toolkit")}</div>
                 <div className="grid gap-1"><Label>ปรับแก้/แผนสำรอง</Label>{num("cost_revise")}</div>
               </div>
-            </div>
-            <div className="grid gap-3 border-b border-border pb-5">
-              <h2 className="text-sm text-foreground">โควตาฟรีต่อวัน</h2>
+            </Panel>
+            <Panel icon={Gift} title="ใช้ฟรีต่อวัน">
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-1"><Label>สมาชิก</Label>{num("free_quota_default")}</div>
-                <div className="grid gap-1"><Label>Guest</Label>{num("guest_quota")}</div>
+                <div className="grid gap-1"><Label>ผู้เยี่ยมชม</Label>{num("guest_quota")}</div>
                 <div className="grid gap-1"><Label>ยืมฉุกเฉิน</Label>{num("borrow_amount")}</div>
               </div>
-            </div>
-            <div className="grid gap-3 border-b border-border pb-5">
-              <h2 className="text-sm text-foreground">เลือกโมเดล AI</h2>
+            </Panel>
+          </div>
+
+          <Panel icon={Cpu} title="โมเดล AI" defaultOpen={false}>
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1">
                 <Label>โควตาฟรี / แชททั่วไป</Label>
                 <Select value={form.model_free} onValueChange={(v) => setForm({ ...form, model_free: v })}>
@@ -128,16 +130,18 @@ function PromptController() {
                   <SelectContent>{AI_MODELS.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              <div className="flex items-center justify-between rounded-lg bg-secondary p-3">
-                <div>
-                  <p className="text-sm text-foreground">โหมดประหยัดฉุกเฉิน</p>
-                  <p className="text-[11px] text-muted-foreground">ใช้โมเดลประหยัดกับทุกโหมด เมื่อต้นทุนพุ่ง</p>
-                </div>
-                <Switch checked={form.eco_mode} onCheckedChange={(v) => setForm({ ...form, eco_mode: v })} />
-              </div>
             </div>
-            <div className="grid gap-3 border-b border-border pb-5">
-              <h2 className="text-sm text-foreground">บัญชีรับเงินพร้อมเพย์</h2>
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-muted/50 p-3">
+              <div>
+                <p className="text-sm text-foreground">โหมดประหยัดฉุกเฉิน</p>
+                <p className="text-[11px] text-muted-foreground">ใช้โมเดลประหยัดกับทุกโหมด เมื่อต้นทุนพุ่ง</p>
+              </div>
+              <Switch checked={form.eco_mode} onCheckedChange={(v) => setForm({ ...form, eco_mode: v })} />
+            </div>
+          </Panel>
+
+          <Panel icon={Wallet} title="บัญชีรับเงินพร้อมเพย์" hint={form.promptpay_name || undefined} defaultOpen={false}>
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1"><Label>เบอร์มือถือ / เลขบัตรประชาชน / เลขผู้เสียภาษี</Label>
                 <Input value={form.promptpay_id} onChange={(e) => setForm({ ...form, promptpay_id: e.target.value })} placeholder="08x-xxx-xxxx" />
               </div>
@@ -145,10 +149,14 @@ function PromptController() {
                 <Input value={form.promptpay_name} onChange={(e) => setForm({ ...form, promptpay_name: e.target.value })} />
               </div>
             </div>
-            <Button variant="hero" size="lg" onClick={saveSettings}>บันทึกการตั้งค่าทั้งหมด</Button>
+          </Panel>
+
+          <div className="sticky bottom-4 z-20 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 p-3 backdrop-blur">
+            <p className="text-xs text-muted-foreground">ราคา โควตา โมเดล และบัญชีรับเงิน</p>
+            {saveBtn}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

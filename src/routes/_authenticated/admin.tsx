@@ -46,44 +46,53 @@ function AdminLayout() {
     );
   }
 
+  const current = NAV.find((n) => n.to === path) ?? NAV[0];
   return (
-    <div className="admin-page min-h-screen bg-background lg:flex">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-5 text-sidebar-foreground lg:flex">
-        <div className="mb-6 flex items-center gap-2">
-          <img src={mascot} alt="" className="size-10 rounded-lg" />
-          <div>
-            <p className="font-display text-lg">ChatBuddy</p>
-            <p className="text-xs opacity-60">Admin Dashboard</p>
+    <div className="admin-page min-h-screen bg-app lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-68 shrink-0 flex-col border-r border-sidebar-border bg-card/80 px-4 py-6 text-sidebar-foreground backdrop-blur lg:flex">
+        <div className="mb-8 flex items-center gap-3 px-2">
+          <img src={mascot} alt="" className="size-10 rounded-xl ring-1 ring-border" />
+          <div className="min-w-0">
+            <p className="font-display text-lg leading-tight">ChatBuddy</p>
+            <p className="text-xs text-muted-foreground">หลังบ้านผู้ดูแล</p>
           </div>
         </div>
+        <p className="mb-2 px-3 text-[11px] font-medium tracking-wide text-muted-foreground">เมนู</p>
         <nav className="grid gap-1">
           {NAV.map((n) => {
             const active = path === n.to;
             return (
-              <Link key={n.to} to={n.to} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm", active ? "bg-sidebar-primary text-sidebar-primary-foreground" : "hover:bg-sidebar-accent")}>
+              <Link key={n.to} to={n.to} className={cn("relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors", active ? "bg-secondary font-medium text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                {active && <span className="absolute inset-y-2 left-0 w-1 rounded-full bg-primary" />}
                 <n.icon className="size-4" /> {n.label}
               </Link>
             );
           })}
         </nav>
-        <Link to="/home" className="mt-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm opacity-70 hover:opacity-100"><ArrowLeft className="size-4" /> กลับแอป</Link>
+        <div className="mt-auto rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">
+          ทุกส่วนกดหัวข้อเพื่อเปิดหรือปิดได้
+          <Link to="/home" className="mt-2 flex items-center gap-2 font-medium text-foreground hover:text-primary"><ArrowLeft className="size-4" /> กลับไปที่แอป</Link>
+        </div>
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 border-b border-sidebar-border bg-sidebar px-4 pt-3 text-sidebar-foreground lg:hidden">
-          <div className="mb-2 flex items-center gap-2">
-            <Link to="/home" aria-label="กลับแอป"><ArrowLeft className="size-5" /></Link>
-            <p className="font-display">ChatBuddy Admin</p>
+        <header className="sticky top-0 z-30 border-b border-border bg-card/90 px-4 pt-3 backdrop-blur lg:hidden">
+          <div className="mb-3 flex items-center gap-3">
+            <Link to="/home" aria-label="กลับแอป" className="grid size-9 place-items-center rounded-xl bg-muted"><ArrowLeft className="size-4" /></Link>
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">หลังบ้านผู้ดูแล</p>
+              <p className="truncate font-display leading-tight">{current.label}</p>
+            </div>
           </div>
-          <nav className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 pb-2">
+          <nav className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-3">
             {NAV.map((n) => (
-              <Link key={n.to} to={n.to} className={cn("flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs", path === n.to ? "bg-sidebar-primary text-sidebar-primary-foreground" : "bg-sidebar-accent")}>
+              <Link key={n.to} to={n.to} className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition-colors", path === n.to ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                 <n.icon className="size-3.5" /> {n.short}
               </Link>
             ))}
           </nav>
         </header>
-        <main className="mx-auto max-w-6xl p-4 lg:p-8">
+        <main className="mx-auto max-w-5xl px-4 py-6 lg:px-10 lg:py-10">
           <Outlet />
         </main>
       </div>

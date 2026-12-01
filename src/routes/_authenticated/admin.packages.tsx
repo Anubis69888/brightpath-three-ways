@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { adminReviewOrder } from "@/lib/admin.functions";
 import { ORDER_STATUS } from "@/lib/queries";
+import { Receipt, Package, Zap, TicketPercent, Plus, Image as ImageIcon } from "lucide-react";
+import { AdminPageHeader, EmptyNote, Field, ItemRow, Panel, StatusPill } from "@/components/admin/AdminUI";
 
 export const Route = createFileRoute("/_authenticated/admin/packages")({
   head: () => ({ meta: [
@@ -47,93 +49,104 @@ function PackagesAdmin() {
     if (!r.ok) toast.error(r.message); else { toast.success("ดำเนินการแล้ว"); inv("admin-orders"); }
   }
 
+  const orderList = orders.data ?? [];
+  const needsAction = orderList.filter((o) => ["pending_review", "refund_requested"].includes(o.status)).length;
+  const sel = "h-10 rounded-lg border border-border bg-card px-2 text-sm";
+  const when = (t: string) => new Date(t).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
+
   return (
-    <div className="grid gap-6">
-      <h1 className="text-2xl text-foreground">จัดการแพ็กเกจและโปรโมชั่น</h1>
+    <div className="grid gap-4">
+      <AdminPageHeader eyebrow="การขาย" title="แพ็กเกจและการชำระเงิน" hint="ดูสลิป จัดการแพ็กเกจ ส่วนลด และโค้ดแจกเหรียญ" />
 
-      <section className="border-t border-border overflow-x-auto p-4">
-        <h2 className="mb-2 text-sm text-foreground">ตรวจสลิป / คืนเงิน</h2>
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">วันที่</th><th>แพ็กเกจ</th><th>ยอด</th><th>สถานะ</th><th>สลิป</th><th /></tr></thead>
-          <tbody>
-            {orders.isLoading && <tr><td colSpan={6}><InlineLoader /></td></tr>}
-            {!orders.isLoading && orders.data?.length === 0 && <tr><td colSpan={6} className="py-4 text-center text-muted-foreground">ยังไม่มีรายการชำระเงิน</td></tr>}
-            {(orders.data ?? []).map((o) => (
-              <tr key={o.id} className="border-t border-border">
-                <td className="py-2">{new Date(o.created_at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}</td>
-                <td>{o.package_name}</td><td>฿{o.total_thb}</td>
-                <td><span className={o.status === "rejected" ? "text-destructive" : ""}>{ORDER_STATUS[o.status]?.label ?? o.status}</span>{o.admin_note && o.status !== "paid" && <div className="max-w-[220px] text-xs text-muted-foreground">{o.admin_note}</div>}</td>
-                <td>{o.slip_path ? <Button size="sm" variant="ghost" onClick={() => viewSlip(o.slip_path!)}>ดูสลิป</Button> : "–"}</td>
-                <td className="flex gap-1 py-1">
-                  {["pending_review", "awaiting_slip", "rejected"].includes(o.status) && <Button size="sm" variant="success" onClick={() => act(o.id, "approve")}>อนุมัติ</Button>}
-                  {o.status === "pending_review" && <Button size="sm" variant="destructive" onClick={() => act(o.id, "reject")}>ปฏิเสธ</Button>}
-                  {o.status === "refund_requested" && <><Button size="sm" variant="destructive" onClick={() => act(o.id, "refund")}>คืนเงิน</Button><Button size="sm" variant="soft" onClick={() => act(o.id, "deny_refund")}>ไม่คืน</Button></>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <Panel icon={Receipt} title="รายการชำระเงิน" hint={needsAction ? `มี ${needsAction} รายการรอคุณ` : "ไม่มีรายการค้าง"} count={orderList.length} tone={needsAction ? "warn" : undefined}>
+        <div className="grid gap-2">
+          {orders.isLoading && <InlineLoader />}
+          {!orders.isLoading && orderList.length === 0 && <EmptyNote>ยังไม่มีรายการชำระเงิน</EmptyNote>}
+          {orderList.map((o) => {
+            const st = ORDER_STATUS[o.status];
+            return (
+              <ItemRow key={o.id} title={<>{o.package_name} <span className="text-muted-foreground">· ฿{o.total_thb}</span></>} meta={when(o.created_at)}
+                aside={<StatusPill tone={st?.tone ?? "muted"}>{st?.label ?? o.status}</StatusPill>}>
+                <div className="grid gap-3">
+                  {o.admin_note && o.status !== "paid" && <p className="rounded-lg bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">{o.admin_note}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    {o.slip_path ? <Button size="sm" variant="soft" onClick={() => viewSlip(o.slip_path!)}><ImageIcon /> ดูสลิป</Button> : <span className="text-xs text-muted-foreground">ยังไม่มีสลิป</span>}
+                    {["pending_review", "awaiting_slip", "rejected"].includes(o.status) && <Button size="sm" variant="success" onClick={() => act(o.id, "approve")}>อนุมัติ</Button>}
+                    {o.status === "pending_review" && <Button size="sm" variant="destructive" onClick={() => act(o.id, "reject")}>ปฏิเสธ</Button>}
+                    {o.status === "refund_requested" && <><Button size="sm" variant="destructive" onClick={() => act(o.id, "refund")}>คืนเงิน</Button><Button size="sm" variant="soft" onClick={() => act(o.id, "deny_refund")}>ไม่คืน</Button></>}
+                  </div>
+                </div>
+              </ItemRow>
+            );
+          })}
+        </div>
+      </Panel>
 
-      <section className="border-t border-border p-4">
-        <h2 className="mb-2 text-sm text-foreground">แพ็กเกจ</h2>
+      <Panel icon={Package} title="แพ็กเกจเหรียญ" hint="แก้แล้วกดที่อื่นเพื่อบันทึก" count={pkgs.data?.length} defaultOpen={false}>
         <div className="grid gap-2">
           {pkgs.isLoading && <InlineLoader />}
           {(pkgs.data ?? []).map((p) => (
-            <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border-b border-border py-3">
-              <Input className="w-48" defaultValue={p.name} onBlur={(e) => upd("packages", "id", p.id, { name: e.target.value }, "admin-pkgs")} />
-              <Input className="w-24" type="number" defaultValue={p.coins} onBlur={(e) => upd("packages", "id", p.id, { coins: +e.target.value }, "admin-pkgs")} />
-              <span className="text-xs">เหรียญ ฿</span>
-              <Input className="w-24" type="number" defaultValue={p.price_thb} onBlur={(e) => upd("packages", "id", p.id, { price_thb: +e.target.value }, "admin-pkgs")} />
-              <Input className="w-28" placeholder="ป้าย" defaultValue={p.badge ?? ""} onBlur={(e) => upd("packages", "id", p.id, { badge: e.target.value || null }, "admin-pkgs")} />
-              <Switch checked={p.active} onCheckedChange={(v) => upd("packages", "id", p.id, { active: v }, "admin-pkgs")} />
-            </div>
+            <ItemRow key={p.id} title={p.name} meta={`${p.coins} เหรียญ · ฿${p.price_thb}${p.badge ? ` · ${p.badge}` : ""}`}
+              aside={<StatusPill tone={p.active ? "ok" : "muted"}>{p.active ? "เปิดขาย" : "ปิดอยู่"}</StatusPill>}>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Field label="ชื่อแพ็กเกจ"><Input defaultValue={p.name} onBlur={(e) => upd("packages", "id", p.id, { name: e.target.value }, "admin-pkgs")} /></Field>
+                <Field label="จำนวนเหรียญ"><Input type="number" defaultValue={p.coins} onBlur={(e) => upd("packages", "id", p.id, { coins: +e.target.value }, "admin-pkgs")} /></Field>
+                <Field label="ราคา (บาท)"><Input type="number" defaultValue={p.price_thb} onBlur={(e) => upd("packages", "id", p.id, { price_thb: +e.target.value }, "admin-pkgs")} /></Field>
+                <Field label="ป้ายกำกับ"><Input placeholder="เช่น ยอดนิยม" defaultValue={p.badge ?? ""} onBlur={(e) => upd("packages", "id", p.id, { badge: e.target.value || null }, "admin-pkgs")} /></Field>
+              </div>
+              <label className="mt-3 flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm">เปิดขายแพ็กเกจนี้<Switch checked={p.active} onCheckedChange={(v) => upd("packages", "id", p.id, { active: v }, "admin-pkgs")} /></label>
+            </ItemRow>
           ))}
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
-            <Input className="w-48" placeholder="ชื่อแพ็กใหม่" value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} />
-            <Input className="w-24" type="number" value={np.coins} onChange={(e) => setNp({ ...np, coins: +e.target.value })} />
-            <Input className="w-24" type="number" value={np.price_thb} onChange={(e) => setNp({ ...np, price_thb: +e.target.value })} />
-            <select className="h-10 rounded-lg border border-border bg-card px-2 text-sm" value={np.kind} onChange={(e) => setNp({ ...np, kind: e.target.value })}><option value="topup">เติมรายครั้ง</option><option value="bundle">แพ็กช่วงชีวิต</option></select>
-            <Button onClick={async () => { if (!np.name) return; await supabase.from("packages").insert({ ...np, sort: 99 }); inv("admin-pkgs"); setNp({ ...np, name: "" }); }}>เพิ่ม</Button>
-          </div>
+          <ItemRow title={<span className="flex items-center gap-2 text-primary"><Plus className="size-4" /> เพิ่มแพ็กเกจใหม่</span>}>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Field label="ชื่อแพ็กเกจ"><Input placeholder="ชื่อแพ็กใหม่" value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></Field>
+              <Field label="จำนวนเหรียญ"><Input type="number" value={np.coins} onChange={(e) => setNp({ ...np, coins: +e.target.value })} /></Field>
+              <Field label="ราคา (บาท)"><Input type="number" value={np.price_thb} onChange={(e) => setNp({ ...np, price_thb: +e.target.value })} /></Field>
+              <Field label="ประเภท"><select className={sel} value={np.kind} onChange={(e) => setNp({ ...np, kind: e.target.value })}><option value="topup">เติมรายครั้ง</option><option value="bundle">แพ็กช่วงชีวิต</option></select></Field>
+            </div>
+            <Button className="mt-3" onClick={async () => { if (!np.name) return; await supabase.from("packages").insert({ ...np, sort: 99 }); inv("admin-pkgs"); setNp({ ...np, name: "" }); }}>เพิ่มแพ็กเกจ</Button>
+          </ItemRow>
         </div>
-      </section>
+      </Panel>
 
-      <section className="border-t border-border p-4">
-        <h2 className="mb-2 text-sm text-foreground">Flash Sale</h2>
-        {(sales.data ?? []).map((s) => (
-          <div key={s.id} className="flex flex-wrap items-center gap-2">
-            <Input className="w-48" defaultValue={s.title} onBlur={(e) => upd("flash_sales", "id", s.id, { title: e.target.value }, "admin-sales")} />
-            <Input className="w-20" type="number" defaultValue={s.discount_percent} onBlur={(e) => upd("flash_sales", "id", s.id, { discount_percent: +e.target.value }, "admin-sales")} /><span className="text-xs">%</span>
-            <Input className="w-52" type="datetime-local" defaultValue={s.starts_at.slice(0, 16)} onBlur={(e) => upd("flash_sales", "id", s.id, { starts_at: new Date(e.target.value).toISOString() }, "admin-sales")} />
-            <Input className="w-52" type="datetime-local" defaultValue={s.ends_at.slice(0, 16)} onBlur={(e) => upd("flash_sales", "id", s.id, { ends_at: new Date(e.target.value).toISOString() }, "admin-sales")} />
-            <Switch checked={s.active} onCheckedChange={(v) => { upd("flash_sales", "id", s.id, { active: v }, "admin-sales"); inv("flash-sale"); }} />
-          </div>
-        ))}
-      </section>
-
-      <section className="border-t border-border overflow-x-auto p-4">
-        <h2 className="mb-2 text-sm text-foreground">โค้ดส่วนลด / เครดิตฟรี</h2>
-        <table className="w-full min-w-[560px] text-sm">
-          <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">โค้ด</th><th>ประเภท</th><th>มูลค่า</th><th>ใช้แล้ว</th><th>หมดอายุ</th><th>เปิด</th></tr></thead>
-          <tbody>
-            {(codes.data ?? []).map((c) => (
-              <tr key={c.code} className="border-t border-border">
-                <td className="py-2 font-medium">{c.code}</td><td>{c.kind === "discount" ? "ลดบาท" : "แจกเหรียญ"}</td><td>{c.amount}</td>
-                <td>{c.used_count}/{c.max_uses}</td><td>{c.expires_at ? new Date(c.expires_at).toLocaleDateString("th-TH") : "–"}</td>
-                <td><Switch checked={c.active} onCheckedChange={(v) => upd("promo_codes", "code", c.code, { active: v }, "admin-codes")} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Input className="w-40" placeholder="CODE" value={nc.code} onChange={(e) => setNc({ ...nc, code: e.target.value.toUpperCase() })} />
-          <select className="h-10 rounded-lg border border-border bg-card px-2 text-sm" value={nc.kind} onChange={(e) => setNc({ ...nc, kind: e.target.value })}><option value="discount">ลดบาท</option><option value="credit">แจกเหรียญ</option></select>
-          <Input className="w-24" type="number" value={nc.amount} onChange={(e) => setNc({ ...nc, amount: +e.target.value })} />
-          <Input className="w-24" type="number" value={nc.max_uses} onChange={(e) => setNc({ ...nc, max_uses: +e.target.value })} />
-          <Button onClick={async () => { if (nc.code.length < 3) return; const { error } = await supabase.from("promo_codes").insert(nc); if (error) toast.error("โค้ดซ้ำหรือไม่ถูกต้อง"); else { inv("admin-codes"); setNc({ ...nc, code: "" }); } }}>สร้างโค้ด</Button>
+      <Panel icon={Zap} title="ลดราคาช่วงเวลา" hint="Flash Sale" count={sales.data?.length} defaultOpen={false}>
+        <div className="grid gap-2">
+          {(sales.data ?? []).length === 0 && !sales.isLoading && <EmptyNote>ยังไม่มีโปรลดราคา</EmptyNote>}
+          {(sales.data ?? []).map((s) => (
+            <ItemRow key={s.id} title={s.title} meta={`ลด ${s.discount_percent}% · ถึง ${when(s.ends_at)}`} aside={<StatusPill tone={s.active ? "ok" : "muted"}>{s.active ? "เปิด" : "ปิด"}</StatusPill>}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="ชื่อโปร"><Input defaultValue={s.title} onBlur={(e) => upd("flash_sales", "id", s.id, { title: e.target.value }, "admin-sales")} /></Field>
+                <Field label="ลด (%)"><Input type="number" defaultValue={s.discount_percent} onBlur={(e) => upd("flash_sales", "id", s.id, { discount_percent: +e.target.value }, "admin-sales")} /></Field>
+                <Field label="เริ่ม"><Input type="datetime-local" defaultValue={s.starts_at.slice(0, 16)} onBlur={(e) => upd("flash_sales", "id", s.id, { starts_at: new Date(e.target.value).toISOString() }, "admin-sales")} /></Field>
+                <Field label="สิ้นสุด"><Input type="datetime-local" defaultValue={s.ends_at.slice(0, 16)} onBlur={(e) => upd("flash_sales", "id", s.id, { ends_at: new Date(e.target.value).toISOString() }, "admin-sales")} /></Field>
+              </div>
+              <label className="mt-3 flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm">เปิดใช้โปรนี้<Switch checked={s.active} onCheckedChange={(v) => { upd("flash_sales", "id", s.id, { active: v }, "admin-sales"); inv("flash-sale"); }} /></label>
+            </ItemRow>
+          ))}
         </div>
-      </section>
+      </Panel>
+
+      <Panel icon={TicketPercent} title="โค้ดส่วนลดและแจกเหรียญ" count={codes.data?.length} defaultOpen={false}>
+        <div className="grid gap-2">
+          {(codes.data ?? []).length === 0 && !codes.isLoading && <EmptyNote>ยังไม่มีโค้ด</EmptyNote>}
+          {(codes.data ?? []).map((c) => (
+            <ItemRow key={c.code} title={<span className="font-mono tracking-wide">{c.code}</span>} meta={`${c.kind === "discount" ? `ลด ฿${c.amount}` : `แจก ${c.amount} เหรียญ`} · ใช้แล้ว ${c.used_count}/${c.max_uses}`}
+              aside={<StatusPill tone={c.active ? "ok" : "muted"}>{c.active ? "ใช้ได้" : "ปิด"}</StatusPill>}>
+              <p className="text-xs text-muted-foreground">หมดอายุ: {c.expires_at ? new Date(c.expires_at).toLocaleDateString("th-TH") : "ไม่มีวันหมดอายุ"}</p>
+              <label className="mt-3 flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm">เปิดใช้โค้ดนี้<Switch checked={c.active} onCheckedChange={(v) => upd("promo_codes", "code", c.code, { active: v }, "admin-codes")} /></label>
+            </ItemRow>
+          ))}
+          <ItemRow title={<span className="flex items-center gap-2 text-primary"><Plus className="size-4" /> สร้างโค้ดใหม่</span>}>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Field label="โค้ด"><Input placeholder="CODE" value={nc.code} onChange={(e) => setNc({ ...nc, code: e.target.value.toUpperCase() })} /></Field>
+              <Field label="ประเภท"><select className={sel} value={nc.kind} onChange={(e) => setNc({ ...nc, kind: e.target.value })}><option value="discount">ลดบาท</option><option value="credit">แจกเหรียญ</option></select></Field>
+              <Field label="มูลค่า"><Input type="number" value={nc.amount} onChange={(e) => setNc({ ...nc, amount: +e.target.value })} /></Field>
+              <Field label="ใช้ได้กี่ครั้ง"><Input type="number" value={nc.max_uses} onChange={(e) => setNc({ ...nc, max_uses: +e.target.value })} /></Field>
+            </div>
+            <Button className="mt-3" onClick={async () => { if (nc.code.length < 3) return; const { error } = await supabase.from("promo_codes").insert(nc); if (error) toast.error("โค้ดซ้ำหรือไม่ถูกต้อง"); else { inv("admin-codes"); setNc({ ...nc, code: "" }); } }}>สร้างโค้ด</Button>
+          </ItemRow>
+        </div>
+      </Panel>
     </div>
   );
 }
