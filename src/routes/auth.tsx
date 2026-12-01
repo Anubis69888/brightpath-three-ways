@@ -11,6 +11,7 @@ import { MobileShell } from "@/components/app/MobileShell";
 import { PageHeader } from "@/components/app/PageHeader";
 import { SocialButtons } from "@/components/app/SocialButtons";
 import { useAuth } from "@/lib/auth";
+import { clearSignInIntent, markSignInIntent } from "@/lib/auth";
 import mascot from "@/assets/mascot.webp";
 
 function safePath(p: string | undefined) {
@@ -68,14 +69,21 @@ function AuthPage() {
     const parsed = schema.safeParse({ email, password });
     if (!parsed.success) return toast.error(parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง");
     setBusy(true);
+    markSignInIntent();
     if (mode === "in") {
       const { error } = await supabase.auth.signInWithPassword(parsed.data);
       setBusy(false);
-      if (error) return toast.error(error.message.includes("confirm") ? "กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ" : "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+      if (error) {
+        clearSignInIntent();
+        return toast.error(error.message.includes("confirm") ? "กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ" : "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+      }
     } else {
       const { data, error } = await supabase.auth.signUp({ ...parsed.data, options: { emailRedirectTo: window.location.origin } });
       setBusy(false);
-      if (error) return toast.error(error.message.includes("registered") ? "อีเมลนี้สมัครไว้แล้ว ลองเข้าสู่ระบบ" : "สมัครไม่สำเร็จ ลองใหม่อีกครั้ง");
+      if (error) {
+        clearSignInIntent();
+        return toast.error(error.message.includes("registered") ? "อีเมลนี้สมัครไว้แล้ว ลองเข้าสู่ระบบ" : "สมัครไม่สำเร็จ ลองใหม่อีกครั้ง");
+      }
       if (!data.session) setSent("ส่งอีเมลยืนยันแล้ว กดลิงก์ในอีเมลเพื่อเริ่มใช้งาน (เช็กกล่องสแปมด้วยนะ)");
     }
   }

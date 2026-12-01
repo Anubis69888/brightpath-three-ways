@@ -16,6 +16,7 @@ import { AuthProvider } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
 import { DataStatus } from "@/components/app/DataStatus";
 import { PwaProvider } from "@/components/app/PwaProvider";
+import { SignInWelcomeDialog } from "@/components/app/SignInWelcomeDialog";
 
 function NotFoundComponent() {
   return (
@@ -124,6 +125,7 @@ function RootComponent() {
         <AuthProvider>
           <Outlet />
           <DataStatus />
+          <SignInWelcomeDialog />
           <Toaster position="top-center" richColors />
         </AuthProvider>
       </PwaProvider>

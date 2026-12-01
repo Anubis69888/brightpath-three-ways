@@ -7,30 +7,87 @@ import { supabase } from "@/integrations/supabase/client";
 import { guestStore } from "./guest";
 import { importGuestSessions } from "./account.functions";
 
+const SIGNIN_INTENT_KEY = "cb_signin_intent";
+
+/** Mark that this tab is starting a sign-in, so the welcome dialog only appears for a real sign-in. */
+export function markSignInIntent() {
+  try { sessionStorage.setItem(SIGNIN_INTENT_KEY, "1"); } catch { /* storage unavailable */ }
+}
+
+export function clearSignInIntent() {
+  try { sessionStorage.removeItem(SIGNIN_INTENT_KEY); } catch { /* storage unavailable */ }
+}
+
+function takeSignInIntent() {
+  try {
+    const v = sessionStorage.getItem(SIGNIN_INTENT_KEY);
+    if (v) sessionStorage.removeItem(SIGNIN_INTENT_KEY);
+    return Boolean(v);
+  } catch {
+    return false;
+  }
+}
+
 interface AuthState {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  justSignedIn: boolean;
+  dismissWelcome: () => void;
 }
 
-const AuthContext = createContext<AuthState>({ session: null, user: null, loading: true });
+const AuthContext = createContext<AuthState>({
+  session: null,
+  user: null,
+  loading: true,
+  justSignedIn: false,
+  dismissWelcome: () => {},
+});
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({ session: null, user: null, loading: true });
+  const [state, setState] = useState<AuthState>({
+    session: null,
+    user: null,
+    loading: true,
+    justSignedIn: false,
+    dismissWelcome: () => {},
+  });
   const router = useRouter();
   const queryClient = useQueryClient();
   const migrating = useRef(false);
+  const welcomed = useRef(false);
+  const welcomeOpen = useRef(false);
+  const pendingPersona = useRef(false);
+
+  function revealWelcome() {
+    if (welcomed.current) return;
+    if (!takeSignInIntent()) return;
+    welcomed.current = true;
+    welcomeOpen.current = true;
+    setState((s) => ({ ...s, justSignedIn: true }));
+  }
+
+  function dismissWelcome() {
+    welcomeOpen.current = false;
+    setState((s) => ({ ...s, justSignedIn: false }));
+    if (pendingPersona.current) {
+      pendingPersona.current = false;
+      void router.navigate({ to: "/persona" });
+    }
+  }
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      setState({ session: data.session, user: data.session?.user ?? null, loading: false });
+      setState((s) => ({ ...s, session: data.session, user: data.session?.user ?? null, loading: false }));
+      if (data.session) revealWelcome();
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      setState({ session, user: session?.user ?? null, loading: false });
+      setState((s) => ({ ...s, session, user: session?.user ?? null, loading: false }));
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
       if (event === "SIGNED_IN" && session && !migrating.current) {
+        revealWelcome();
         migrating.current = true;
         // Defer so the auth client finishes its own state update first.
         setTimeout(() => void afterSignIn(session.user.id).finally(() => (migrating.current = false)), 0);
@@ -65,11 +122,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.setItem("cb_persona_checked", userId);
     const { data: profile } = await supabase.from("profiles").select("persona_done").eq("id", userId).maybeSingle();
     if (profile && !profile.persona_done && window.location.pathname !== "/persona") {
+      if (welcomeOpen.current) {
+        pendingPersona.current = true;
+        return;
+      }
       router.navigate({ to: "/persona" });
     }
   }
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ ...state, dismissWelcome }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
