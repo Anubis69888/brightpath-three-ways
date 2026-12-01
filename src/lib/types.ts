@@ -89,6 +89,7 @@ export const SCENARIOS: Record<string, { label: string; emoji: string; category:
 };
 
 export const AI_MODELS: { id: string; label: string; tier: "eco" | "pro" }[] = [
+  { id: "google/gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (คีย์ Google ฟรี)", tier: "eco" },
   { id: "google/gemini-3.1-flash-lite", label: "Gemini 3.1 Flash Lite (ประหยัด)", tier: "eco" },
   { id: "openai/gpt-6-luna", label: "GPT-6 Luna (ประหยัด)", tier: "eco" },
   { id: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash (สมดุล)", tier: "pro" },

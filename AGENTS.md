@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Architecture
-- AI calls, credit charges and payments run only in server functions (src/lib/*.functions.ts); coin changes go through the apply_credit DB function so balances stay atomic.
+- AI calls, credit charges and payments run only in server functions (src/lib/*.functions.ts); Google models use the user-provided GOOGLE_API_KEY directly when configured, other models use Lovable AI Gateway, and coin changes go through the apply_credit DB function so balances stay atomic.
 - Guests keep history in localStorage keyed by device id; it is imported into the account on first sign-in.
 - Answer format is independent of credit/depth mode; compact formats use one validated option and persist in session context/result JSON so saved answers and revisions preserve the format without schema changes.
 

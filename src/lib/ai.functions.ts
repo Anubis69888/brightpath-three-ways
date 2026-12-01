@@ -153,7 +153,7 @@ export const solveProblem = createServerFn({ method: "POST" })
 
     await db.from("ai_calls").insert({
       user_id: user?.id ?? null, device_id: deviceId, feature: plan.kind === "free" ? "free" : plan.feature,
-      scenario: data.tool ?? data.scenario, model, tokens_in: ai.tokensIn, tokens_out: ai.tokensOut,
+      scenario: data.tool ?? data.scenario, model: ai.modelUsed, tokens_in: ai.tokensIn, tokens_out: ai.tokensOut,
       cost_usd: ai.costUsd, credits: charged,
     });
 

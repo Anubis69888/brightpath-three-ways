@@ -1,27 +1,91 @@
-import { generateChatCompletion, GatewayError } from "@lovable.dev/ai-gateway";
+import { generateChatCompletion, GatewayError, type ChatCompletion } from "@lovable.dev/ai-gateway";
 import type { SolutionResult } from "./types";
 import { compactInstructions, normalizeCompactResult, type AnswerFormat } from "./answer-formats";
 
 type Msg = { role: "system" | "user"; content: string };
 
+type ModelReply = {
+  content: string;
+  tokensIn: number;
+  tokensOut: number;
+  modelUsed: string;
+  ownGoogleKey: boolean;
+};
+
 // Rough list prices (USD per 1M tokens) for cost monitoring only.
 const PRICES: Record<string, [number, number]> = {
+  "google/gemini-3.5-flash-lite": [0.3, 2.5],
   "google/gemini-3.1-flash-lite": [0.1, 0.4],
   "openai/gpt-6-luna": [0.05, 0.4],
   "google/gemini-3.8-flash": [0.3, 2.5],
   "openai/gpt-6.1-sol": [2.5, 15],
 };
 
-async function callModel(model: string, messages: Msg[]) {
+class GoogleAIError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+    this.name = "GoogleAIError";
+  }
+}
+
+type GoogleResponse = {
+  candidates?: { content?: { parts?: { text?: string }[] } }[];
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+  error?: { message?: string };
+};
+
+function normalizeGatewayReply(modelUsed: string, res: ChatCompletion): ModelReply {
+  const content = res.choices?.[0]?.message?.content;
+  return {
+    content: typeof content === "string" ? content : "",
+    tokensIn: res.usage?.prompt_tokens ?? 0,
+    tokensOut: res.usage?.completion_tokens ?? 0,
+    modelUsed,
+    ownGoogleKey: false,
+  };
+}
+
+async function callGoogleWithOwnKey(model: string, messages: Msg[], apiKey: string): Promise<ModelReply> {
+  const googleModel = model.replace(/^google\//, "");
+  if (!/^gemini-[a-z0-9.-]+$/.test(googleModel)) throw new GoogleAIError(400, "Unsupported Gemini model");
+
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${googleModel}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      system_instruction: { parts: messages.filter((m) => m.role === "system").map((m) => ({ text: m.content })) },
+      contents: messages.filter((m) => m.role === "user").map((m) => ({ role: "user", parts: [{ text: m.content }] })),
+      generationConfig: { responseMimeType: "application/json" },
+    }),
+  });
+  const body = (await response.json().catch(() => ({}))) as GoogleResponse;
+  if (!response.ok) throw new GoogleAIError(response.status, body.error?.message ?? `Google Gemini HTTP ${response.status}`);
+
+  return {
+    content: body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "",
+    tokensIn: body.usageMetadata?.promptTokenCount ?? 0,
+    tokensOut: body.usageMetadata?.candidatesTokenCount ?? 0,
+    modelUsed: model,
+    ownGoogleKey: true,
+  };
+}
+
+async function callModel(model: string, messages: Msg[]): Promise<ModelReply> {
+  const googleApiKey = process.env["GOOGLE_API_KEY"];
+  if (googleApiKey && model.startsWith("google/")) return callGoogleWithOwnKey(model, messages, googleApiKey);
+
   switch (model) {
     case "openai/gpt-6-luna":
-      return generateChatCompletion({ model: "openai/gpt-6-luna", messages, response_format: { type: "json_object" } });
+      return normalizeGatewayReply(model, await generateChatCompletion({ model, messages, response_format: { type: "json_object" } }));
     case "google/gemini-3.8-flash":
-      return generateChatCompletion({ model: "google/gemini-3.8-flash", messages, response_format: { type: "json_object" } });
+      return normalizeGatewayReply(model, await generateChatCompletion({ model, messages, response_format: { type: "json_object" } }));
     case "openai/gpt-6.1-sol":
-      return generateChatCompletion({ model: "openai/gpt-6.1-sol", messages, response_format: { type: "json_object" } });
+      return normalizeGatewayReply(model, await generateChatCompletion({ model, messages, response_format: { type: "json_object" } }));
     default:
-      return generateChatCompletion({ model: "google/gemini-3.1-flash-lite", messages, response_format: { type: "json_object" } });
+      return normalizeGatewayReply(
+        "google/gemini-3.1-flash-lite",
+        await generateChatCompletion({ model: "google/gemini-3.1-flash-lite", messages, response_format: { type: "json_object" } }),
+      );
   }
 }
 
@@ -101,9 +165,7 @@ export function normalizeResult(raw: unknown): SolutionResult | null {
 export async function runAI(model: string, messages: Msg[], answerFormat: AnswerFormat = "standard") {
   try {
     const res = await callModel(model, messages);
-    const content = res.choices?.[0]?.message?.content;
-    const text = typeof content === "string" ? content : "";
-    const jsonText = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+    const jsonText = res.content.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
     let parsed: unknown = null;
     try {
       parsed = JSON.parse(jsonText);
@@ -112,35 +174,31 @@ export async function runAI(model: string, messages: Msg[], answerFormat: Answer
       parsed = m ? JSON.parse(m[0]) : null;
     }
     const result = answerFormat === "standard" ? normalizeResult(parsed) : normalizeCompactResult(parsed, answerFormat);
-    const usage = res.usage;
-    const tin = usage?.prompt_tokens ?? 0;
-    const tout = usage?.completion_tokens ?? 0;
-    const price = PRICES[model] ?? [1, 4];
-    const cost = (tin * price[0] + tout * price[1]) / 1_000_000;
-    return { result, tokensIn: tin, tokensOut: tout, costUsd: cost, error: result ? null : "parse" };
+    const price = PRICES[res.modelUsed] ?? [1, 4];
+    const cost = res.ownGoogleKey ? 0 : (res.tokensIn * price[0] + res.tokensOut * price[1]) / 1_000_000;
+    return { result, tokensIn: res.tokensIn, tokensOut: res.tokensOut, costUsd: cost, modelUsed: res.modelUsed, error: result ? null : "parse" };
   } catch (e) {
+    if (e instanceof GoogleAIError) {
+      console.error("Google Gemini API error", e.status, e.message);
+      return { result: null, tokensIn: 0, tokensOut: 0, costUsd: 0, modelUsed: model, error: e.status === 429 ? "rate" : "gateway" };
+    }
     if (e instanceof GatewayError) {
       console.error("AI gateway error", e.code, e.httpStatus, e.message);
-      return { result: null, tokensIn: 0, tokensOut: 0, costUsd: 0, error: e.code === "rate_limited" ? "rate" : "gateway" };
+      return { result: null, tokensIn: 0, tokensOut: 0, costUsd: 0, modelUsed: model, error: e.code === "rate_limited" ? "rate" : "gateway" };
     }
     console.error("AI error", e);
-    return { result: null, tokensIn: 0, tokensOut: 0, costUsd: 0, error: "unknown" };
+    return { result: null, tokensIn: 0, tokensOut: 0, costUsd: 0, modelUsed: model, error: "unknown" };
   }
 }
 
 /** Suggest short condition chips for a problem. Returns [] on any failure. */
 export async function suggestConditionTags(problem: string): Promise<string[]> {
   try {
-    const res = await generateChatCompletion({
-      model: "google/gemini-3.1-flash-lite",
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: 'คุณช่วยผู้ใช้ระบุเงื่อนไขสำคัญของปัญหา ตอบเป็น JSON {"tags":["..."]} มี 6 ข้อ แต่ละข้อเป็นภาษาไทยสั้น ๆ ไม่เกิน 20 ตัวอักษร เป็นสิ่งที่ผู้ใช้อาจให้ความสำคัญ เช่น ข้อจำกัด ความกังวล หรือเป้าหมาย ตรงกับเรื่องที่เล่า ห้ามมีอีโมจิ' },
-        { role: "user", content: problem },
-      ],
-    });
-    const content = res.choices?.[0]?.message?.content;
-    const text = (typeof content === "string" ? content : "").replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+    const res = await callModel("google/gemini-3.5-flash-lite", [
+      { role: "system", content: 'คุณช่วยผู้ใช้ระบุเงื่อนไขสำคัญของปัญหา ตอบเป็น JSON {"tags":["..."]} มี 6 ข้อ แต่ละข้อเป็นภาษาไทยสั้น ๆ ไม่เกิน 20 ตัวอักษร เป็นสิ่งที่ผู้ใช้อาจให้ความสำคัญ เช่น ข้อจำกัด ความกังวล หรือเป้าหมาย ตรงกับเรื่องที่เล่า ห้ามมีอีโมจิ' },
+      { role: "user", content: problem },
+    ]);
+    const text = res.content.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
     const parsed = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { tags?: unknown };
     if (!Array.isArray(parsed.tags)) return [];
     return [...new Set(parsed.tags.filter((t): t is string => typeof t === "string").map((t) => t.trim()).filter((t) => t && t.length <= 30))].slice(0, 6);
