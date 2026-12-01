@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796112975749,
+      "tag": "0000_seed_gemini_settings_and_prompts",
+      "breakpoints": true
+    }
+  ]
 }

@@ -1,5 +1,7 @@
 # ChatBuddy Roadmap
 
+- [ ] Restore the remixed app's free Gemini flow: seed missing settings/prompts and verify a real guest answer end to end.
+- [ ] Connect the user's Google AI Studio key server-side, use its free-tier Gemini models, and verify the guest answer flow with that key (waiting for the key).
 - [x] Add a dedicated /download page, install actions, branded icons, and guarded offline PWA support.
 - [x] Capture the browser install prompt before hydration and make Brave Android's direct-install limitation clear.
 - [ ] Verify real installation on a browser that exposes beforeinstallprompt; Brave Android requires its own Add to Home screen menu.
