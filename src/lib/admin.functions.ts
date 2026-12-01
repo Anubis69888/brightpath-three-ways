@@ -72,29 +72,12 @@ export const adminReviewOrder = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const db = await adminDb(context);
-    const { settleTopUp } = await import("./rules");
     const { data: order } = await db.from("orders").select("*").eq("id", data.orderId).single();
     if (!order) return { ok: false as const, message: "ไม่พบรายการ" };
 
     if (data.action === "approve") {
-      const { data: claimed } = await db.from("orders").update({ status: "paid", paid_at: new Date().toISOString(), admin_note: data.note ?? null })
-        .eq("id", order.id).in("status", ["awaiting_slip", "pending_review", "rejected"]).select("id");
-      if (!claimed?.length) return { ok: false as const, message: "รายการนี้ถูกดำเนินการไปแล้ว" };
-      await db.from("wallets").upsert({ user_id: order.user_id }, { onConflict: "user_id", ignoreDuplicates: true });
-      await db.rpc("apply_credit", { _user: order.user_id, _delta: order.coins, _kind: "topup", _feature: "topup", _description: `เติม ${order.package_name}` });
-      const { data: w } = await db.from("wallets").select("borrowed").eq("user_id", order.user_id).single();
-      const { repay } = settleTopUp(order.coins, w?.borrowed ?? 0);
-      if (repay > 0) {
-        await db.rpc("apply_credit", { _user: order.user_id, _delta: -repay, _kind: "repay", _feature: "borrow", _description: "หักคืนเหรียญฉุกเฉิน" });
-        await db.from("wallets").update({ borrowed: Math.max(0, (w?.borrowed ?? 0) - repay) }).eq("user_id", order.user_id);
-      }
-      if (order.code) {
-        const { error } = await db.from("promo_redemptions").insert({ code: order.code, user_id: order.user_id });
-        if (!error) {
-          const { data: p } = await db.from("promo_codes").select("used_count").eq("code", order.code).single();
-          await db.from("promo_codes").update({ used_count: (p?.used_count ?? 0) + 1 }).eq("code", order.code);
-        }
-      }
+      const { fulfillOrder } = await import("./orders.server");
+      if (!(await fulfillOrder(db as never, order.id, data.note ?? null))) return { ok: false as const, message: "รายการนี้ถูกดำเนินการไปแล้ว" };
       return { ok: true as const };
     }
     if (data.action === "reject") {

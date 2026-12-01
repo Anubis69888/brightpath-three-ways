@@ -124,14 +124,60 @@ export const submitSlip = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: updated } = await db
       .from("orders")
-      .update({ slip_path: data.slipPath, status: "pending_review" })
+      .update({ slip_path: data.slipPath, status: "pending_review", slip_ref: null, slip_hash: null, slip_check: null })
       .eq("id", data.orderId)
       .eq("user_id", context.userId)
       .in("status", ["awaiting_slip", "pending_review", "rejected"])
-      .select("id");
-    if (!updated?.length) return { ok: false as const, message: "ไม่พบรายการ หรือรายการนี้ชำระแล้ว" };
-    return { ok: true as const };
+      .select("*");
+    const order = updated?.[0];
+    if (!order) return { ok: false as const, message: "ไม่พบรายการ หรือรายการนี้ชำระแล้ว" };
+    try {
+      return await autoCheckSlip(db, order, data.slipPath);
+    } catch (e) {
+      console.error("auto slip check failed", e);
+      return { ok: true as const, result: "review" as const, message: "ส่งสลิปแล้ว ทีมงานจะตรวจสอบให้" };
+    }
   });
+
+async function autoCheckSlip(db: Awaited<ReturnType<typeof admin>>, order: { id: string; total_thb: number; created_at: string }, slipPath: string) {
+  const { evaluateSlip } = await import("./slip-rules");
+  const { readSlip } = await import("./slip.server");
+  const { fulfillOrder } = await import("./orders.server");
+  const { createHash } = await import("node:crypto");
+  const review = { ok: true as const, result: "review" as const, message: "ส่งสลิปแล้ว ทีมงานจะตรวจสอบให้" };
+  const { data: file } = await db.storage.from("slips").download(slipPath);
+  if (!file) return review;
+  const bytes = await file.arrayBuffer();
+  const hash = createHash("sha256").update(Buffer.from(bytes)).digest("hex");
+  const reject = async (why: string) => {
+    await db.from("orders").update({ status: "rejected", admin_note: why, slip_check: { reasons: [why] } }).eq("id", order.id);
+    return { ok: false as const, message: why };
+  };
+  const { data: dupHash } = await db.from("orders").select("id").eq("slip_hash", hash).neq("id", order.id).limit(1);
+  if (dupHash?.length) return reject("สลิปนี้เคยถูกใช้แล้ว");
+  await db.from("orders").update({ slip_hash: hash }).eq("id", order.id);
+
+  const read = await readSlip(bytes, file.type || "image/jpeg");
+  if (!read) return review;
+  if (read.transaction_ref) {
+    const { data: dupRef } = await db.from("orders").select("id").eq("slip_ref", read.transaction_ref).neq("id", order.id).limit(1);
+    if (dupRef?.length) return reject("เลขอ้างอิงสลิปนี้เคยถูกใช้แล้ว");
+  }
+  const { data: s } = await db.from("app_settings").select("promptpay_id, promptpay_name").eq("id", 1).single();
+  const verdict = evaluateSlip(read, {
+    total: Number(order.total_thb), createdAt: new Date(order.created_at), now: new Date(),
+    payeeName: s?.promptpay_name ?? "", promptpayId: s?.promptpay_id ?? "",
+  });
+  const check = { read, ...verdict };
+  if (verdict.decision === "reject") return reject(verdict.reasons[0] ?? "สลิปไม่ถูกต้อง");
+  if (verdict.decision === "approve") {
+    const ok = await fulfillOrder(db, order.id, "ยืนยันอัตโนมัติ", { slip_ref: read.transaction_ref, slip_check: check });
+    if (ok) return { ok: true as const, result: "paid" as const, message: "ตรวจสลิปผ่าน เหรียญเข้าบัญชีแล้ว" };
+    return reject("เลขอ้างอิงสลิปนี้เคยถูกใช้แล้ว");
+  }
+  await db.from("orders").update({ slip_check: check, admin_note: verdict.reasons.join(" · ") }).eq("id", order.id);
+  return review;
+}
 
 export const requestRefund = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -203,7 +203,10 @@ export type Database = {
           package_name: string
           paid_at: string | null
           price_thb: number
+          slip_check: Json | null
+          slip_hash: string | null
           slip_path: string | null
+          slip_ref: string | null
           status: string
           total_thb: number
           user_id: string
@@ -221,7 +224,10 @@ export type Database = {
           package_name: string
           paid_at?: string | null
           price_thb: number
+          slip_check?: Json | null
+          slip_hash?: string | null
           slip_path?: string | null
+          slip_ref?: string | null
           status?: string
           total_thb: number
           user_id: string
@@ -238,7 +244,10 @@ export type Database = {
           package_name?: string
           paid_at?: string | null
           price_thb?: number
+          slip_check?: Json | null
+          slip_hash?: string | null
           slip_path?: string | null
+          slip_ref?: string | null
           status?: string
           total_thb?: number
           user_id?: string

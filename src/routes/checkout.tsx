@@ -208,8 +208,8 @@ function PayOrder({ orderId }: { orderId: string }) {
     }
     const r = await sendSlip({ data: { orderId: order.id, slipPath: path } });
     setUploading(false);
-    if (!r.ok) return toast.error(r.message);
-    toast.success("ส่งสลิปแล้ว รอตรวจสอบสักครู่");
+    if (!r.ok) { q.refetch(); return toast.error(r.message); }
+    toast.success(r.message);
     q.refetch();
   }
 
