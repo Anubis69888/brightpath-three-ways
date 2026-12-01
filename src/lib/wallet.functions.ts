@@ -175,8 +175,9 @@ async function autoCheckSlip(db: Awaited<ReturnType<typeof admin>>, order: { id:
     if (ok) return { ok: true as const, result: "paid" as const, message: "ตรวจสลิปผ่าน เหรียญเข้าบัญชีแล้ว" };
     return reject("เลขอ้างอิงสลิปนี้เคยถูกใช้แล้ว");
   }
-  await db.from("orders").update({ slip_check: check, admin_note: verdict.reasons.join(" · ") }).eq("id", order.id);
-  return review;
+  const why = verdict.reasons.join(" · ");
+  await db.from("orders").update({ status: "rejected", slip_check: check, admin_note: why }).eq("id", order.id);
+  return { ok: false as const, message: why };
 }
 
 export const requestRefund = createServerFn({ method: "POST" })

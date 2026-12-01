@@ -62,7 +62,7 @@ function PackagesAdmin() {
               <tr key={o.id} className="border-t border-border">
                 <td className="py-2">{new Date(o.created_at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}</td>
                 <td>{o.package_name}</td><td>฿{o.total_thb}</td>
-                <td>{ORDER_STATUS[o.status]?.label ?? o.status}</td>
+                <td><span className={o.status === "rejected" ? "text-destructive" : ""}>{ORDER_STATUS[o.status]?.label ?? o.status}</span>{o.admin_note && o.status !== "paid" && <div className="max-w-[220px] text-xs text-muted-foreground">{o.admin_note}</div>}</td>
                 <td>{o.slip_path ? <Button size="sm" variant="ghost" onClick={() => viewSlip(o.slip_path!)}>ดูสลิป</Button> : "–"}</td>
                 <td className="flex gap-1 py-1">
                   {["pending_review", "awaiting_slip", "rejected"].includes(o.status) && <Button size="sm" variant="success" onClick={() => act(o.id, "approve")}>อนุมัติ</Button>}
