@@ -1,10 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ShieldCheck, Zap, Mail, Download } from "lucide-react";
+import { ShieldCheck, Zap, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SocialButtons } from "@/components/app/SocialButtons";
 import { useAuth } from "@/lib/auth";
 import hero from "@/assets/hero-girl-cat.webp";
-import mascot from "@/assets/mascot.webp";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -24,16 +23,6 @@ function Splash() {
   const { user } = useAuth();
   return (
     <div className="min-h-screen bg-background">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4 sm:px-8">
-        <Link to="/" className="flex items-center gap-2">
-          <img src={mascot} alt="" className="size-9 rounded-lg object-cover" />
-          <span className="font-display text-lg text-foreground">ChatBuddy<span className="text-primary">.</span></span>
-        </Link>
-        <div className="flex items-center gap-1">
-          <Button asChild variant="ghost" size="sm"><Link to="/download" aria-label="ติดตั้งแอป ChatBuddy"><Download /><span className="hidden sm:inline">ติดตั้งแอป</span></Link></Button>
-          <Button asChild variant="ghost" size="sm"><Link to={user ? "/home" : "/auth"}>{user ? "หน้าหลัก" : "เข้าสู่ระบบ"}</Link></Button>
-        </div>
-      </header>
       <main>
         <section className="relative mx-auto h-[min(58svh,520px)] min-h-64 max-w-5xl overflow-hidden">
           <img src={hero} alt="สาวน้อยกอดแมวอย่างมีความสุข" className="absolute inset-0 size-full object-cover object-[center_38%]" />
