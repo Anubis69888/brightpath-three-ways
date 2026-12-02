@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { layoutFor, normalizeLayoutResult } from "./answer-layouts";
+
+describe("answer layouts", () => {
+  it("general mode gives one answer, deep and revise give 3 sections", () => {
+    expect(layoutFor("free", false)).toBe("direct");
+    expect(layoutFor("deep", false)).toBe("sections");
+    expect(layoutFor("free", true)).toBe("sections");
+  });
+  it("deep result keeps all three parts", () => {
+    const r = normalizeLayoutResult({ title: "t", general_answer: "a", deep_analysis: "b", summary: "c" }, "sections");
+    expect(r?.sections).toEqual({ general_answer: "a", deep_analysis: "b", summary: "c" });
+  });
+  it("deep result without analysis is rejected", () => {
+    expect(normalizeLayoutResult({ title: "t", general_answer: "a", summary: "c" }, "sections")).toBeNull();
+  });
+  it("direct result needs an answer", () => {
+    expect(normalizeLayoutResult({ title: "t", answer: "ok" }, "direct")?.answer).toBe("ok");
+    expect(normalizeLayoutResult({ title: "t" }, "direct")).toBeNull();
+  });
+});

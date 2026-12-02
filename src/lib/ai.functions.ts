@@ -10,6 +10,7 @@ const solveSchema = z.object({
   tags: z.array(z.string().max(40)).max(10).optional(),
   mode: z.enum(["free", "deep"]),
   answerFormat: z.enum(ANSWER_FORMATS).default("standard"),
+  layout: z.boolean().optional(),
   tool: z.enum(["chat_sim", "tie_breaker", "starter"]).optional(),
   extra: z.record(z.string().max(40), z.string().max(1000)).optional(),
   reviseOf: z
@@ -132,23 +133,26 @@ export const solveProblem = createServerFn({ method: "POST" })
 
     const lines: string[] = [];
     const sc = SCENARIOS[data.tool ?? data.scenario];
-    if (sc) lines.push(`หมวด: ${sc.label}`);
-    if (data.problem) lines.push(`ปัญหา: ${data.problem}`);
+    if (sc && !(data.layout && data.scenario === "custom")) lines.push(`หมวด: ${sc.label}`);
+    if (data.problem) lines.push(`${data.layout ? "คำถาม/บริบท" : "ปัญหา"}: ${data.problem}`);
     if (data.extra) for (const [k, v] of Object.entries(data.extra)) if (v) lines.push(`${k}: ${v}`);
     if (data.energy) lines.push(`พลังงาน/อารมณ์ตอนนี้: ${data.energy}`);
-    if (data.tags?.length) lines.push(`เงื่อนไข: ${data.tags.join(", ")}`);
+    if (data.tags?.length) lines.push(`เงื่อนไขที่ผู้ใช้ให้ความสำคัญ: ${data.tags.join(", ")}`);
     if (data.reviseOf) {
       lines.push(`คำตอบเดิม: ${data.reviseOf.title} — ${data.reviseOf.summary}`);
       lines.push(`ผู้ใช้ขอปรับ: ${data.reviseOf.request || "ขอแผนสำรองที่ต่างจากเดิม"}`);
     }
 
+    const { layoutFor } = await import("./answer-layouts");
+    const layout = data.layout && !data.tool ? layoutFor(data.mode, !!data.reviseOf) : undefined;
     const ai = await runAI(
       model,
       buildMessages({
-        systemPrompt: prompt?.system_prompt ?? "คุณคือ ChatBuddy ผู้ช่วยตัดสินใจ ตอบภาษาไทย",
-        tone, lifestyle, deep: premium, userText: lines.join("\n"), answerFormat: data.answerFormat,
+        systemPrompt: prompt?.system_prompt ?? "คุณคือ ChatBuddy ผู้ช่วยตอบคำถาม ตอบภาษาไทย",
+        tone, lifestyle, deep: premium, userText: lines.join("\n"), answerFormat: data.answerFormat, layout,
       }),
       data.answerFormat,
+      layout,
     );
 
     await db.from("ai_calls").insert({
@@ -172,7 +176,7 @@ export const solveProblem = createServerFn({ method: "POST" })
       title: ai.result.title,
       scenario: data.tool ?? data.scenario,
       problem: data.problem || Object.values(data.extra ?? {}).join(" / "),
-      context: { answerFormat: data.answerFormat, ...(data.energy ? { energy: data.energy } : {}), tags: data.tags ?? [], extra: data.extra ?? {} },
+      context: { answerFormat: data.answerFormat, ...(layout ? { layout: true } : {}), ...(data.energy ? { energy: data.energy } : {}), tags: data.tags ?? [], extra: data.extra ?? {} },
       mode: premium ? "deep" : "free",
       tool: data.tool ?? null,
       result: ai.result,

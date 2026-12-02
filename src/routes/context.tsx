@@ -7,7 +7,7 @@ import { Coins, Gift, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { MobileShell } from "@/components/app/MobileShell";
 import { PageHeader } from "@/components/app/PageHeader";
-import { Chip, ChoiceCard } from "@/components/app/Chip";
+import { Chip } from "@/components/app/Chip";
 import { CoinBadge } from "@/components/app/CoinBadge";
 import { ThinkingOverlay, useSolve } from "@/components/app/useSolve";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import { pendingRequest } from "@/lib/guest";
 import { SCENARIOS, type SolveInput } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { VoiceButton } from "@/components/app/VoiceButton";
-import { AnswerFormatSelector } from "@/components/app/AnswerFormatSelector";
 import type { AnswerFormat } from "@/lib/answer-formats";
 import { topicFor, tagsFor } from "@/lib/topic-tags";
 
@@ -44,11 +43,7 @@ export const Route = createFileRoute("/context")({
   component: ContextPage,
 });
 
-const ENERGY = [
-  { v: "เหนื่อยมาก หมดแรง", e: "😮‍💨", t: "เหนื่อย", d: "ขอแบบง่ายสุด" },
-  { v: "รีบ มีเวลาน้อย", e: "⚡", t: "รีบ", d: "ขอเร็ว ๆ" },
-  { v: "พร้อมลุยเต็มที่", e: "💪", t: "พร้อมลุย", d: "เอาให้สุด" },
-];
+const BASE_TAGS = ["ฟันธงให้เลย", "เน้นคุ้มค่า", "ละเอียดครบถ้วน"];
 
 function ContextPage() {
   const search = Route.useSearch();
@@ -57,10 +52,8 @@ function ContextPage() {
   const { run, busy, dialog } = useSolve();
   const [scenario, setScenario] = useState(search.scenario ?? "custom");
   const [problem, setProblem] = useState(search.q ?? "");
-  const [energy, setEnergy] = useState<string>("รีบ มีเวลาน้อย");
   const [tags, setTags] = useState<string[]>([]);
   const [mode, setMode] = useState<"free" | "deep">("free");
-  const [answerFormat, setAnswerFormat] = useState<AnswerFormat>(search.answerFormat ?? "standard");
 
   useEffect(() => {
     if (!search.resume) return;
@@ -68,10 +61,8 @@ function ContextPage() {
     if (p && !p.tool) {
       setScenario(p.scenario);
       setProblem(p.problem);
-      if (p.energy) setEnergy(p.energy);
       setTags(p.tags ?? []);
       setMode(p.mode);
-      setAnswerFormat(p.answerFormat ?? "standard");
       toast.info("กลับมาทำรายการค้างต่อแล้ว กดหาทางออกได้เลย");
     }
   }, [search.resume]);
@@ -94,9 +85,9 @@ function ContextPage() {
   });
   const aiTags = typed.length >= 6 ? ai.data?.tags ?? [] : [];
   const topic = topicFor(problem, scenario);
-  const shownTags = aiTags.length
+  const shownTags = [...new Set([...BASE_TAGS, ...(aiTags.length
     ? [...tags.filter((t) => !aiTags.includes(t)), ...aiTags]
-    : tagsFor(problem, tags, scenario);
+    : tagsFor(problem, tags, scenario))])];
   const freeLeft = quota.data?.remaining ?? 0;
 
   function submit() {
@@ -104,41 +95,32 @@ function ContextPage() {
       toast.error("เล่าสั้น ๆ อย่างน้อยหนึ่งประโยคนะ");
       return;
     }
-    void run({ problem: problem.trim(), scenario, energy, tags, mode, answerFormat });
+    void run({ problem: problem.trim(), scenario, tags, mode, answerFormat: "standard", layout: true });
   }
 
   return (
     <MobileShell nav={false}>
-      <PageHeader title="ขอบริบทนิดนึง" subtitle={sc.label} back right={<CoinBadge />} />
+      <PageHeader title="ถามได้ทุกเรื่อง" subtitle="พิมพ์คำถามหรือเล่าบริบท แล้วเลือกแบบคำตอบ" back right={<CoinBadge />} />
 
       <section className="surface mb-4 p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <label htmlFor="problem" className="text-sm text-foreground">เกิดอะไรขึ้น?</label>
+          <label htmlFor="problem" className="text-sm text-foreground">คำถาม / บริบท</label>
           <VoiceButton onText={(t) => setProblem((p) => (p ? p + " " : "") + t)} />
         </div>
         <textarea
           id="problem"
           value={problem}
           onChange={(e) => setProblem(e.target.value)}
-          rows={3}
+          rows={5}
           maxLength={2000}
-          placeholder={sc.hint}
+          placeholder={scenario === "custom" ? "เช่น iPhone กับ Samsung รุ่นไหนคุ้มกว่า / อธิบายเรื่องดอกเบี้ยทบต้น / ควรตอบแชทนี้ยังไง" : sc.hint}
           className="w-full resize-none rounded-lg border border-border bg-background p-3 text-sm text-foreground outline-none focus:border-primary"
         />
       </section>
 
       <section className="mb-4">
-        <h2 className="mb-2 text-sm text-foreground">พลังงาน / อารมณ์ตอนนี้</h2>
-        <div className="grid grid-cols-3 gap-2">
-          {ENERGY.map((e) => (
-            <ChoiceCard key={e.v} emoji={e.e} title={e.t} desc={e.d} active={energy === e.v} onClick={() => setEnergy(e.v)} />
-          ))}
-        </div>
-      </section>
-
-      <section className="mb-4">
         <h2 className="mb-2 text-sm text-foreground">
-          เงื่อนไขที่สำคัญ (เลือกได้หลายข้อ)
+          เงื่อนไขสำคัญ <span className="text-xs text-muted-foreground">(ไม่บังคับ)</span>
           {aiTags.length ? (
             <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs text-primary"><Sparkles className="size-3" /> บัดดี้คิดให้</span>
           ) : ai.isFetching ? (
@@ -154,35 +136,30 @@ function ContextPage() {
         </div>
       </section>
 
-      <section className="mb-4">
-        <h2 className="mb-2 text-sm text-foreground">รูปแบบคำตอบ</h2>
-        <AnswerFormatSelector value={answerFormat} onChange={setAnswerFormat} />
-      </section>
-
       <section className="mb-6">
-        <h2 className="mb-2 text-sm text-foreground">ความลึกของคำตอบ</h2>
+        <h2 className="mb-2 text-sm text-foreground">แบบคำตอบ</h2>
         <div className="grid grid-cols-2 gap-2.5">
           <Button variant="ghost"
             onClick={() => setMode("free")}
             className={cn("h-auto min-h-24 whitespace-normal rounded-lg border bg-card p-4 text-left flex flex-col items-start", mode === "free" ? "border-primary bg-secondary ring-1 ring-primary" : "border-border")}
           >
-            <span className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Gift className="size-4 text-primary" /> สรุปสั้น</span>
+            <span className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Gift className="size-4 text-primary" /> ตอบทั่วไป</span>
             <span className="mt-1 block text-xs text-muted-foreground">
-              {freeLeft > 0 ? `ฟรี (เหลือ ${freeLeft} ครั้งวันนี้)` : `โควตาฟรีหมด · ${generalCost} เหรียญ`}
+              {freeLeft > 0 ? `ฟรี (เหลือ ${freeLeft} ครั้งวันนี้)` : `โควตาฟรีหมด · ${generalCost} เหรียญ`} · ตรงประเด็น
             </span>
           </Button>
           <Button variant="ghost"
             onClick={() => setMode("deep")}
             className={cn("h-auto min-h-24 whitespace-normal rounded-lg border bg-card p-4 text-left flex flex-col items-start", mode === "deep" ? "border-primary bg-secondary ring-1 ring-primary" : "border-border")}
           >
-            <span className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Coins className="size-4 text-gold-foreground" /> วิเคราะห์ลึก</span>
-            <span className="mt-1 block text-xs text-muted-foreground">{deepCost} เหรียญ · ละเอียด มีแผนทีละขั้น</span>
+            <span className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Coins className="size-4 text-gold-foreground" /> เชิงลึก</span>
+            <span className="mt-1 block text-xs text-muted-foreground">{deepCost} เหรียญ · เจาะลึก แยก 3 ส่วน</span>
           </Button>
         </div>
       </section>
 
       <Button variant="hero" size="xl" className="w-full" onClick={submit} disabled={busy}>
-        หาทางออกให้หน่อย
+        ถามเลย
       </Button>
       <ThinkingOverlay show={busy} />
       {dialog}

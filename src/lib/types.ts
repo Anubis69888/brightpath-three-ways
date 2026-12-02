@@ -1,6 +1,7 @@
 // Client-safe shared shapes.
 import type { SolveMode, ToolKey } from "./rules";
 import type { AnswerFormat } from "./answer-formats";
+import type { AnswerLayout } from "./answer-layouts";
 
 export type OptionLevel = "save" | "balanced" | "bold";
 
@@ -21,6 +22,9 @@ export interface SolutionHighlight {
 
 export interface SolutionResult {
   answerFormat?: AnswerFormat;
+  layout?: AnswerLayout;
+  answer?: string;
+  sections?: { general_answer: string; deep_analysis: string; summary: string };
   verdict?: "ใช่" | "ไม่" | "ยังสรุปไม่ได้";
   title: string;
   summary: string;
@@ -31,6 +35,7 @@ export interface SolutionResult {
 
 export interface SessionContext {
   answerFormat?: AnswerFormat;
+  layout?: boolean;
   energy?: string;
   tags?: string[];
   extra?: Record<string, string>;
@@ -55,6 +60,8 @@ export interface SessionDTO {
 
 export interface SolveInput {
   answerFormat?: AnswerFormat;
+  /** true = new intent-based answers (one box / 3 sections) */
+  layout?: boolean;
   problem: string;
   scenario: string;
   energy?: string;

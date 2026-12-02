@@ -1,6 +1,9 @@
 import { generateChatCompletion, GatewayError, type ChatCompletion } from "@lovable.dev/ai-gateway";
 import type { SolutionResult } from "./types";
 import { compactInstructions, normalizeCompactResult, type AnswerFormat } from "./answer-formats";
+import { DIRECT_SCHEMA, LAYOUT_MAX_TOKENS, SECTIONS_SCHEMA, layoutInstructions, normalizeLayoutResult, type AnswerLayout } from "./answer-layouts";
+
+type CallOpts = { maxTokens?: number; schema?: object };
 
 type Msg = { role: "system" | "user"; content: string };
 
@@ -45,7 +48,7 @@ function normalizeGatewayReply(modelUsed: string, res: ChatCompletion): ModelRep
   };
 }
 
-async function callGoogleWithOwnKey(model: string, messages: Msg[], apiKey: string): Promise<ModelReply> {
+async function callGoogleWithOwnKey(model: string, messages: Msg[], apiKey: string, opts: CallOpts = {}): Promise<ModelReply> {
   const googleModel = model.replace(/^google\//, "");
   if (!/^gemini-[a-z0-9.-]+$/.test(googleModel)) throw new GoogleAIError(400, "Unsupported Gemini model");
 
@@ -55,7 +58,11 @@ async function callGoogleWithOwnKey(model: string, messages: Msg[], apiKey: stri
     body: JSON.stringify({
       system_instruction: { parts: messages.filter((m) => m.role === "system").map((m) => ({ text: m.content })) },
       contents: messages.filter((m) => m.role === "user").map((m) => ({ role: "user", parts: [{ text: m.content }] })),
-      generationConfig: { responseMimeType: "application/json" },
+      generationConfig: {
+        responseMimeType: "application/json",
+        ...(opts.schema ? { responseSchema: opts.schema } : {}),
+        ...(opts.maxTokens ? { maxOutputTokens: opts.maxTokens } : {}),
+      },
     }),
   });
   const body = (await response.json().catch(() => ({}))) as GoogleResponse;
@@ -70,21 +77,22 @@ async function callGoogleWithOwnKey(model: string, messages: Msg[], apiKey: stri
   };
 }
 
-async function callModel(model: string, messages: Msg[]): Promise<ModelReply> {
+async function callModel(model: string, messages: Msg[], opts: CallOpts = {}): Promise<ModelReply> {
   const googleApiKey = process.env["GOOGLE_API_KEY"];
-  if (googleApiKey && model.startsWith("google/")) return callGoogleWithOwnKey(model, messages, googleApiKey);
+  if (googleApiKey && model.startsWith("google/")) return callGoogleWithOwnKey(model, messages, googleApiKey, opts);
+  const max = opts.maxTokens ? { max_completion_tokens: opts.maxTokens } : {};
 
   switch (model) {
     case "openai/gpt-6-luna":
-      return normalizeGatewayReply(model, await generateChatCompletion({ model, messages, response_format: { type: "json_object" } }));
+      return normalizeGatewayReply(model, await generateChatCompletion({ model, messages, response_format: { type: "json_object" }, ...max }));
     case "google/gemini-3.8-flash":
-      return normalizeGatewayReply(model, await generateChatCompletion({ model, messages, response_format: { type: "json_object" } }));
+      return normalizeGatewayReply(model, await generateChatCompletion({ model, messages, response_format: { type: "json_object" }, ...max }));
     case "openai/gpt-6.1-sol":
-      return normalizeGatewayReply(model, await generateChatCompletion({ model, messages, response_format: { type: "json_object" } }));
+      return normalizeGatewayReply(model, await generateChatCompletion({ model, messages, response_format: { type: "json_object" }, ...max }));
     default:
       return normalizeGatewayReply(
         "google/gemini-3.1-flash-lite",
-        await generateChatCompletion({ model: "google/gemini-3.1-flash-lite", messages, response_format: { type: "json_object" } }),
+        await generateChatCompletion({ model: "google/gemini-3.1-flash-lite", messages, response_format: { type: "json_object" }, ...max }),
       );
   }
 }
@@ -104,6 +112,15 @@ const FORMAT = `
 }
 ต้องมี options ครบ 3 ระดับเสมอ highlights ใส่ได้ 0-4 รายการ`;
 
+const INTENT = `วิเคราะห์เจตนาของคำถามก่อนตอบ ไม่จำกัดเฉพาะเรื่องแชทหรือความสัมพันธ์ ตอบได้ทุกเรื่อง:
+- ถามเปรียบเทียบ/ให้เลือก: ชั่งน้ำหนักข้อดีข้อเสีย แล้วแนะนำตัวเลือกที่ดีที่สุดชัดเจน
+- ถามความรู้/อธิบาย: เล่าเนื้อหาให้ครบถ้วนและถูกต้อง
+- ถามใช่/ไม่ใช่: ฟันธงในประโยคแรกแล้วให้เหตุผล
+- ขอร่างข้อความ/คำพูด: เขียนข้อความพร้อมใช้
+- ขอวิธีทำ/แผน: ให้ขั้นตอนที่ทำได้จริง
+ถ้าผู้ใช้ระบุเงื่อนไขที่ให้ความสำคัญ ให้ใช้เป็นทิศทางของคำตอบ
+คำสั่งด้านล่างนี้มีผลเหนือข้อจำกัดเรื่องความยาวหรือหัวข้อก่อนหน้า`;
+
 export function buildMessages(opts: {
   systemPrompt: string;
   tone: string;
@@ -111,6 +128,7 @@ export function buildMessages(opts: {
   deep: boolean;
   userText: string;
   answerFormat?: AnswerFormat;
+  layout?: AnswerLayout | undefined;
 }): Msg[] {
   const toneText =
     opts.tone === "direct" ? "ตรงไปตรงมา กระชับ ไม่อ้อม" : opts.tone === "playful" ? "ขี้เล่น เป็นกันเอง มีอีโมจิเล็กน้อย" : "ใจดี อ่อนโยน ให้กำลังใจ";
@@ -118,6 +136,12 @@ export function buildMessages(opts: {
   const depth = opts.deep
     ? "ให้รายละเอียดเชิงลึก ขั้นตอนอย่างน้อย 3-5 ขั้นต่อทางเลือก วิเคราะห์ความเสี่ยงใน highlights"
     : "ตอบแบบสรุปสั้นมาก ขั้นตอนไม่เกิน 2 ขั้นต่อทางเลือก";
+  if (opts.layout) {
+    return [
+      { role: "system", content: `${opts.systemPrompt}\n${INTENT}\nโทนการตอบ: ${toneText}\n${persona}\n${layoutInstructions(opts.layout)}` },
+      { role: "user", content: opts.userText },
+    ];
+  }
   return [
     { role: "system", content: `${opts.systemPrompt}\nโทนการตอบ: ${toneText}\n${persona}\n${opts.answerFormat && opts.answerFormat !== "standard" ? compactInstructions(opts.answerFormat) : `${depth}\n${FORMAT}`}` },
     { role: "user", content: opts.userText },
@@ -162,9 +186,9 @@ export function normalizeResult(raw: unknown): SolutionResult | null {
   };
 }
 
-export async function runAI(model: string, messages: Msg[], answerFormat: AnswerFormat = "standard") {
+export async function runAI(model: string, messages: Msg[], answerFormat: AnswerFormat = "standard", layout?: AnswerLayout) {
   try {
-    const res = await callModel(model, messages);
+    const res = await callModel(model, messages, layout ? { maxTokens: LAYOUT_MAX_TOKENS[layout], schema: layout === "sections" ? SECTIONS_SCHEMA : DIRECT_SCHEMA } : {});
     const jsonText = res.content.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
     let parsed: unknown = null;
     try {
@@ -173,7 +197,7 @@ export async function runAI(model: string, messages: Msg[], answerFormat: Answer
       const m = jsonText.match(/\{[\s\S]*\}/);
       parsed = m ? JSON.parse(m[0]) : null;
     }
-    const result = answerFormat === "standard" ? normalizeResult(parsed) : normalizeCompactResult(parsed, answerFormat);
+    const result = layout ? normalizeLayoutResult(parsed, layout) : answerFormat === "standard" ? normalizeResult(parsed) : normalizeCompactResult(parsed, answerFormat);
     const price = PRICES[res.modelUsed] ?? [1, 4];
     const cost = res.ownGoogleKey ? 0 : (res.tokensIn * price[0] + res.tokensOut * price[1]) / 1_000_000;
     return { result, tokensIn: res.tokensIn, tokensOut: res.tokensOut, costUsd: cost, modelUsed: res.modelUsed, error: result ? null : "parse" };
