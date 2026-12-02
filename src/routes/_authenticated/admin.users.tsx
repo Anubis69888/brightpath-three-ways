@@ -70,7 +70,7 @@ function UsersAdmin() {
           </div>
         </Panel>
 
-        <Panel icon={UserRound} title={u ? u.display_name : "รายละเอียดสมาชิก"} hint={u ? u.email : "เลือกชื่อทางซ้ายเพื่อดู"}>
+        <Panel icon={UserRound} title={u?.display_name || "รายละเอียดสมาชิก"} hint={u ? (u.email ?? undefined) : "เลือกชื่อทางซ้ายเพื่อดู"}>
           {!u ? <EmptyNote>เลือกผู้ใช้เพื่อดูรายละเอียด</EmptyNote> : (
             <div className="grid gap-3">
               <div className="grid grid-cols-3 gap-2 text-center">

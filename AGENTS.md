@@ -44,3 +44,4 @@ use the editor.
 - Global DataStatus reports active-query loading, offline and retryable failures; list/detail screens distinguish errors from empty results, so failed reads never silently resemble missing records.
 - PWA offline support is generated with vite-plugin-pwa and registered only through the guarded PwaProvider wrapper; preview/dev never registers /sw.js, and navigations use NetworkFirst excluding /~oauth so stale HTML cannot strand preview or signed-in users.
 - Slip auto-check: Gemini reads the slip, pure rules in src/lib/slip-rules.ts decide; only a full match auto-credits, anything doubtful stays for admin review; duplicate slip image hash/ref are unique in orders. Why: free checks without bank API while blocking reused/fake slips.
+- Admin screens build from src/components/admin/AdminUI (AdminPageHeader, collapsible Panel/ItemRow, StatusPill); why: every admin section and record opens/closes the same way and looks consistent.
