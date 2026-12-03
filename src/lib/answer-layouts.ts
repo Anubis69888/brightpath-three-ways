@@ -14,7 +14,7 @@ export const SECTIONS_SCHEMA = {
   properties: {
     title: { type: "STRING" },
     general_answer: { type: "STRING" },
-    deep_analysis: { type: "STRING" },
+    deep_analysis: { type: "STRING", description: "Complete detailed Markdown. Every heading is a short separate line, followed by a blank line and full explanatory paragraphs. Use real newline escapes in JSON strings." },
     summary: { type: "STRING" },
   },
   required: ["title", "general_answer", "deep_analysis", "summary"],
@@ -37,7 +37,8 @@ export function layoutInstructions(layout: AnswerLayout): string {
 "general_answer":"คำตอบตรงคำถาม 1 ย่อหน้า",
 "deep_analysis":"เนื้อหาเจาะลึกเต็มที่ ไม่ตัดทอน แบ่งหัวข้อย่อยโดยขึ้นบรรทัดด้วย '## ชื่อหัวข้อ' และใช้ '- ' สำหรับรายการ",
 "summary":"สรุปสั้น 1-2 บรรทัด หรือ bullet '- ' ไม่เกิน 3 ข้อ"}
-เขียน deep_analysis ให้จบครบทุกประโยค`;
+เขียน deep_analysis ให้จบครบทุกประโยค อธิบายแต่ละหัวข้อหลายย่อหน้าตามความซับซ้อน ครอบคลุมที่มา วิธีคิด ตัวอย่าง ข้อจำกัด และข้อสรุปที่เกี่ยวข้อง ไม่ย่อเนื้อหาเชิงลึกให้เหลือแค่ย่อหน้าเดียว
+สำคัญ: หัวข้อ Markdown ต้องสั้นและอยู่คนละบรรทัดกับเนื้อหา คั่นด้วยบรรทัดว่าง ใน JSON ให้ใช้ตัวหนีบรรทัดใหม่ \\n เช่น "## หลักการ\\n\\nอธิบายหลักการเต็มที่...\\n\\n## ตัวอย่าง\\n\\nยกตัวอย่างพร้อมอธิบาย..." ห้ามเขียนทุกหัวข้อและเนื้อหาต่อกันในบรรทัดเดียว`;
 }
 
 const read = (v: unknown) => (typeof v === "string" ? v.trim() : "");

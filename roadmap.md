@@ -30,6 +30,6 @@
 - [ ] LINE login (not supported by Lovable Cloud)
 
 ## Current request
-- [ ] Simplify question input to context, optional conditions and general/deep modes.
-- [ ] Use intent-based direct answers and validated three-part deep answers with a larger token budget.
-- [ ] Render direct answers and collapsed deep sections; verify live answers and saved results.
+- [x] Simplify question input to context, optional conditions and general/deep modes.
+- [x] Use intent-based direct answers and validated three-part deep answers with a larger token budget.
+- [x] Render direct answers and collapsed deep sections; verified real general/deep answers, saved-result reload and mobile layout using a temporary test account.

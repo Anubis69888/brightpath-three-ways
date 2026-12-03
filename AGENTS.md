@@ -33,6 +33,7 @@ use the editor.
 - AI calls, credit charges and payments run only in server functions (src/lib/*.functions.ts); Google models use the user-provided GOOGLE_API_KEY directly when configured, other models use Lovable AI Gateway, and coin changes go through the apply_credit DB function so balances stay atomic.
 - Guests keep history in localStorage keyed by device id; it is imported into the account on first sign-in.
 - Answer format is independent of credit/depth mode; compact formats use one validated option and persist in session context/result JSON so saved answers and revisions preserve the format without schema changes.
+- New question flows opt into intent-based answer layouts: general has one answer, deep has three validated sections stored in result JSON; legacy and toolkit results keep their existing format so saved history stays readable.
 
 - Shared app navigation adapts from a bottom bar on small screens to a desktop sidebar; page-specific content stays in the existing TanStack routes so layout changes do not alter data or payment flows.
 - Define visual roles in src/styles.css and reuse design-system controls across user/admin screens so themes, focus states, and selection states remain consistent.
