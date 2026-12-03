@@ -13,14 +13,15 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useSessionActions, useSessionById, useSettings } from "@/lib/queries";
 import { SCENARIOS, type OptionLevel, type SessionDTO, type SolutionOption } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AnswerContent } from "@/components/app/AnswerContent";
 
 export const Route = createFileRoute("/result/$id")({
   head: () => ({
     meta: [
       { title: "ทางออกของคุณ — ChatBuddy" },
-      { name: "description", content: "ทางเลือก 3 ระดับ พร้อมเหตุผลและข้อความสำเร็จรูป ก๊อปไปใช้ได้ทันที" },
+      { name: "description", content: "คำตอบตรงคำถาม และบทวิเคราะห์เชิงลึกสามส่วนที่เลือกเปิดอ่านได้" },
       { property: "og:title", content: "ทางออกของคุณ — ChatBuddy" },
-      { property: "og:description", content: "ทางเลือก 3 ระดับ จบในหน้าเดียว" },
+      { property: "og:description", content: "คำตอบทั่วไป หรือคำตอบเชิงลึกพร้อมสรุป" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -57,6 +58,7 @@ function ResultPage() {
   }
   const r = s.result;
   const sc = SCENARIOS[s.scenario];
+  const isNewAnswer = !!r.layout;
 
   async function toggleSave(sess: SessionDTO) {
     await actions.update(sess, { saved: !sess.saved });
@@ -71,28 +73,30 @@ function ResultPage() {
       scenario: s.scenario,
       mode: "deep",
       answerFormat: s.context.answerFormat ?? "standard",
+      ...(isNewAnswer ? { layout: true } : {}),
       ...(s.context.energy ? { energy: s.context.energy } : {}),
       tags: s.context.tags ?? [],
-      reviseOf: { title: r.title, summary: r.summary, request },
+      reviseOf: { title: r.title, summary: (r.answer ?? r.sections?.general_answer ?? r.summary).slice(0, 1500), request },
     });
   }
 
   return (
     <MobileShell>
-      <PageHeader title="ทางออกของคุณ" subtitle={sc?.label ?? ""} back />
+      <PageHeader title="ทางออกของคุณ" subtitle={isNewAnswer ? "คำตอบที่ตรงกับคำถามของคุณ" : sc?.label ?? "คำตอบของคุณ"} back />
 
-      <section className="surface mb-4 p-4">
+      <section className={isNewAnswer ? "mb-4 border-b border-border pb-4" : "surface mb-4 p-4"}>
         <div className="mb-1 flex items-center gap-2">
           <span className={cn("rounded-full px-2 py-0.5 text-[11px]", s.mode === "deep" ? "bg-gradient-gold text-gold-foreground" : "bg-secondary text-secondary-foreground")}>
-            {r.answerFormat === "yes_no" ? "ใช่ / ไม่" : r.answerFormat === "quick" ? "ตอบเร็ว" : s.tool ? "โหมดเฉพาะทาง" : s.mode === "deep" ? "วิเคราะห์ลึก" : "สรุปฟรี"}
+            {isNewAnswer ? r.layout === "sections" ? "เชิงลึก" : "ตอบทั่วไป" : r.answerFormat === "yes_no" ? "ใช่ / ไม่" : r.answerFormat === "quick" ? "ตอบเร็ว" : s.tool ? "โหมดเฉพาะทาง" : s.mode === "deep" ? "วิเคราะห์ลึก" : "สรุปฟรี"}
           </span>
           {s.credits_used > 0 && <span className="text-[11px] text-muted-foreground">ใช้ {s.credits_used} เหรียญ</span>}
         </div>
         <h2 className="text-lg text-foreground">{r.title}</h2>
         {r.verdict && <p className="my-3 font-display text-3xl text-primary">{r.verdict}</p>}
-        {r.summary && <p className="mt-1 text-sm text-muted-foreground">{r.summary}</p>}
+        {!isNewAnswer && r.summary && <p className="mt-1 text-sm text-muted-foreground">{r.summary}</p>}
       </section>
 
+      {isNewAnswer ? <AnswerContent result={r} /> : <>
       {r.highlights.length > 0 && (
         <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
           {r.highlights.map((h, i) => (
@@ -114,6 +118,8 @@ function ResultPage() {
       {r.backup && (
         <p className="surface mt-3 p-3 text-sm text-foreground"><span className="font-medium">แผนสำรอง:</span> {r.backup}</p>
       )}
+
+      </>}
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Button variant="soft" onClick={() => toggleSave(s)}>

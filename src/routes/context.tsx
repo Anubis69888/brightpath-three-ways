@@ -32,10 +32,10 @@ export const Route = createFileRoute("/context")({
   },
   head: () => ({
     meta: [
-      { title: "บอกบริบทสั้น ๆ — ChatBuddy" },
-      { name: "description", content: "เลือกพลังงาน อารมณ์ และเงื่อนไข เพื่อให้ได้คำตอบที่ตรงกับคุณที่สุด" },
-      { property: "og:title", content: "บอกบริบทสั้น ๆ — ChatBuddy" },
-      { property: "og:description", content: "คัดกรองบริบทใน 3 คลิก แล้วรับทางออกทันที" },
+      { title: "ถามได้ทุกเรื่อง — ChatBuddy" },
+      { name: "description", content: "พิมพ์คำถาม เลือกเงื่อนไขสำคัญ และรับคำตอบทั่วไปหรือเชิงลึก" },
+      { property: "og:title", content: "ถามได้ทุกเรื่อง — ChatBuddy" },
+      { property: "og:description", content: "คำตอบตรงประเด็น พร้อมโหมดเชิงลึกที่เปิดอ่านแยกส่วนได้" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

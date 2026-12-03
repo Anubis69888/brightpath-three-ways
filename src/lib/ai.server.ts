@@ -1,9 +1,9 @@
-import { generateChatCompletion, GatewayError, type ChatCompletion } from "@lovable.dev/ai-gateway";
+import { generateChatCompletion, streamChatCompletion, GatewayError, type ChatCompletion, type ChatEvent } from "@lovable.dev/ai-gateway";
 import type { SolutionResult } from "./types";
 import { compactInstructions, normalizeCompactResult, type AnswerFormat } from "./answer-formats";
-import { DIRECT_SCHEMA, LAYOUT_MAX_TOKENS, SECTIONS_SCHEMA, layoutInstructions, normalizeLayoutResult, type AnswerLayout } from "./answer-layouts";
+import { DIRECT_SCHEMA, LAYOUT_MAX_TOKENS, SECTIONS_SCHEMA, gatewayLayoutSchema, layoutInstructions, normalizeLayoutResult, type AnswerLayout } from "./answer-layouts";
 
-type CallOpts = { maxTokens?: number; schema?: object };
+type CallOpts = { maxTokens?: number; schema?: object; layout?: AnswerLayout };
 
 type Msg = { role: "system" | "user"; content: string };
 
@@ -32,7 +32,7 @@ class GoogleAIError extends Error {
 }
 
 type GoogleResponse = {
-  candidates?: { content?: { parts?: { text?: string }[] } }[];
+  candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
   error?: { message?: string };
 };
@@ -67,6 +67,9 @@ async function callGoogleWithOwnKey(model: string, messages: Msg[], apiKey: stri
   });
   const body = (await response.json().catch(() => ({}))) as GoogleResponse;
   if (!response.ok) throw new GoogleAIError(response.status, body.error?.message ?? `Google Gemini HTTP ${response.status}`);
+  if (opts.layout && body.candidates?.[0]?.finishReason && body.candidates[0].finishReason !== "STOP") {
+    throw new GoogleAIError(422, "Incomplete or blocked Gemini answer");
+  }
 
   return {
     content: body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "",
@@ -80,6 +83,18 @@ async function callGoogleWithOwnKey(model: string, messages: Msg[], apiKey: stri
 async function callModel(model: string, messages: Msg[], opts: CallOpts = {}): Promise<ModelReply> {
   const googleApiKey = process.env["GOOGLE_API_KEY"];
   if (googleApiKey && model.startsWith("google/")) return callGoogleWithOwnKey(model, messages, googleApiKey, opts);
+  if (opts.layout) {
+    const response_format = { type: "json_schema" as const, json_schema: { name: "answer", strict: true, schema: gatewayLayoutSchema(opts.layout) } };
+    const max_completion_tokens = LAYOUT_MAX_TOKENS[opts.layout];
+    const stream = model === "openai/gpt-6-luna"
+      ? await streamChatCompletion({ model, messages, response_format, max_completion_tokens })
+      : model === "openai/gpt-6.1-sol"
+        ? await streamChatCompletion({ model, messages, response_format, max_completion_tokens })
+        : model === "google/gemini-3.8-flash"
+          ? await streamChatCompletion({ model, messages, response_format, max_completion_tokens })
+          : await streamChatCompletion({ model: "google/gemini-3.1-flash-lite", messages, response_format, max_completion_tokens });
+    return collectAnswerStream(stream, model === "openai/gpt-6-luna" || model === "openai/gpt-6.1-sol" || model === "google/gemini-3.8-flash" ? model : "google/gemini-3.1-flash-lite");
+  }
   const max = opts.maxTokens ? { max_completion_tokens: opts.maxTokens } : {};
 
   switch (model) {
@@ -95,6 +110,27 @@ async function callModel(model: string, messages: Msg[], opts: CallOpts = {}): P
         await generateChatCompletion({ model: "google/gemini-3.1-flash-lite", messages, response_format: { type: "json_object" }, ...max }),
       );
   }
+}
+
+async function collectAnswerStream(stream: AsyncIterable<ChatEvent>, modelUsed: string): Promise<ModelReply> {
+  let content = "";
+  let tokensIn = 0;
+  let tokensOut = 0;
+  let finishReason: string | null = null;
+  for await (const event of stream) {
+    if (!("choices" in event)) continue;
+    for (const choice of event.choices) {
+      if (choice.index !== 0) continue;
+      if (typeof choice.delta.content === "string") content += choice.delta.content;
+      if (choice.finish_reason) finishReason = choice.finish_reason;
+    }
+    if (event.usage) {
+      tokensIn = event.usage.prompt_tokens;
+      tokensOut = event.usage.completion_tokens;
+    }
+  }
+  if (finishReason !== "stop") throw new Error("Incomplete or blocked streamed answer");
+  return { content, tokensIn, tokensOut, modelUsed, ownGoogleKey: false };
 }
 
 const FORMAT = `
@@ -188,7 +224,7 @@ export function normalizeResult(raw: unknown): SolutionResult | null {
 
 export async function runAI(model: string, messages: Msg[], answerFormat: AnswerFormat = "standard", layout?: AnswerLayout) {
   try {
-    const res = await callModel(model, messages, layout ? { maxTokens: LAYOUT_MAX_TOKENS[layout], schema: layout === "sections" ? SECTIONS_SCHEMA : DIRECT_SCHEMA } : {});
+    const res = await callModel(model, messages, layout ? { layout, maxTokens: LAYOUT_MAX_TOKENS[layout], schema: layout === "sections" ? SECTIONS_SCHEMA : DIRECT_SCHEMA } : {});
     const jsonText = res.content.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
     let parsed: unknown = null;
     try {

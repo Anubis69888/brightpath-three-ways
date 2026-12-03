@@ -9,9 +9,6 @@ import { useProfile, useSessions } from "@/lib/queries";
 import { VoiceButton } from "@/components/app/VoiceButton";
 import { SCENARIOS } from "@/lib/types";
 import mascot from "@/assets/mascot.webp";
-import { AnswerFormatSelector } from "@/components/app/AnswerFormatSelector";
-import type { AnswerFormat } from "@/lib/answer-formats";
-import { ThinkingOverlay, useSolve } from "@/components/app/useSolve";
 import { Button } from "@/components/ui/button";
 import { InlineLoader } from "@/components/app/BrandLoader";
 import { DataError } from "@/components/app/DataStatus";
@@ -46,16 +43,10 @@ function Home() {
   const sessions = useSessions();
   const navigate = useNavigate();
   const [text, setText] = useState("");
-  const [answerFormat, setAnswerFormat] = useState<AnswerFormat>("standard");
-  const { run, busy, dialog } = useSolve();
   const name = user ? (profile.data?.display_name ?? "เพื่อน") : "เพื่อนใหม่";
 
   function send() {
-    if (answerFormat !== "standard" && text.trim().length >= 3) {
-      void run({ problem: text.trim(), scenario: "custom", mode: "free", answerFormat });
-      return;
-    }
-    navigate({ to: "/context", search: { scenario: "custom", q: text.trim(), answerFormat } });
+    navigate({ to: "/context", search: { scenario: "custom", q: text.trim() } });
   }
 
   return (
@@ -92,11 +83,10 @@ function Home() {
             className="min-h-12 flex-1 resize-none bg-transparent px-2 py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
           <VoiceButton onText={(t) => setText((p) => (p ? p + " " : "") + t)} />
-          <Button type="button" variant="hero" size="icon" onClick={send} disabled={busy} className="shrink-0" aria-label="ส่ง">
+          <Button type="button" variant="hero" size="icon" onClick={send} className="shrink-0" aria-label="ส่ง">
             <Send className="size-4" />
           </Button>
         </div>
-        <div className="mt-3"><AnswerFormatSelector value={answerFormat} onChange={setAnswerFormat} /></div>
       </section>
 
       <section className="mb-5">
@@ -110,7 +100,7 @@ function Home() {
               <Link
                 key={k}
                 to="/context"
-                search={{ scenario: k, answerFormat }}
+                search={{ scenario: k }}
                 className="scenario-tile"
               >
                 <Glyph e={s.emoji} className={copy.tone} />
@@ -149,8 +139,6 @@ function Home() {
         )}
       </section>
       </div>
-      <ThinkingOverlay show={busy} />
-      {dialog}
     </MobileShell>
   );
 }

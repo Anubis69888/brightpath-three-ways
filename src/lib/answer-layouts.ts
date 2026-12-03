@@ -46,7 +46,7 @@ export function normalizeLayoutResult(raw: unknown, layout: AnswerLayout): Solut
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const title = read(r["title"]).slice(0, 80) || "คำตอบของคุณ";
-  const base = { title, options: [], highlights: [], backup: "", layout } as const;
+  const base: SolutionResult = { title, summary: "", options: [], highlights: [], backup: "", layout };
   if (layout === "direct") {
     const answer = read(r["answer"]);
     return answer ? { ...base, summary: "", answer } : null;
@@ -54,6 +54,12 @@ export function normalizeLayoutResult(raw: unknown, layout: AnswerLayout): Solut
   const general_answer = read(r["general_answer"]);
   const deep_analysis = read(r["deep_analysis"]);
   const summary = read(r["summary"]);
-  if (!general_answer || !deep_analysis) return null;
+  if (!general_answer || !deep_analysis || !summary) return null;
   return { ...base, summary, sections: { general_answer, deep_analysis, summary } };
+}
+
+/** Standard JSON Schema for Gateway structured output. */
+export function gatewayLayoutSchema(layout: AnswerLayout): Record<string, unknown> {
+  const keys = layout === "sections" ? ["title", "general_answer", "deep_analysis", "summary"] : ["title", "answer"];
+  return { type: "object", properties: Object.fromEntries(keys.map((key) => [key, { type: "string" }])), required: keys, additionalProperties: false };
 }
