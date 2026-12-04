@@ -30,6 +30,12 @@
 - [ ] LINE login (not supported by Lovable Cloud)
 
 ## Current request
+- [ ] Inventory every user/admin page, menu and interactive control against the stated requirements.
+- [ ] Exercise visitor, signed-in user and admin flows in the browser; capture errors and broken controls.
+- [ ] Fix verified functional gaps and add focused regression tests for changed rules.
+- [ ] Re-run the full tests, inspect the build result and report any checks still requiring real third-party services.
+
+## Completed immediately before this audit
 - [x] Simplify question input to context, optional conditions and general/deep modes.
 - [x] Use intent-based direct answers and validated three-part deep answers with a larger token budget.
 - [x] Render direct answers and collapsed deep sections; verified real general/deep answers, saved-result reload and mobile layout using a temporary test account.
