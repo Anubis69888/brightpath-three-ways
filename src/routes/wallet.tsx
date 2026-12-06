@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { ORDER_STATUS, useFlashSale, useFreeQuota, useLedger, useMyOrders, usePackages, useSettings, useWallet } from "@/lib/queries";
 import { borrowCredits, redeemCode } from "@/lib/wallet.functions";
 import { flashPrice } from "@/lib/rules";
-import { pendingRequest } from "@/lib/guest";
+import { ResumePendingButton } from "@/components/app/ResumePendingButton";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/wallet")({
@@ -49,7 +49,7 @@ function WalletPage() {
   const borrow = useServerFn(borrowCredits);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const hasPending = typeof window !== "undefined" && !!pendingRequest.get();
+  const [borrowBusy, setBorrowBusy] = useState(false);
 
   const topups = (packages.data ?? []).filter((p) => p.kind === "topup");
   const bundles = (packages.data ?? []).filter((p) => p.kind === "bundle");
@@ -57,26 +57,38 @@ function WalletPage() {
   async function applyCode() {
     if (!code.trim()) return;
     setBusy(true);
-    const r = await redeem({ data: { code: code.trim() } });
-    setBusy(false);
-    if (!r.ok) return toast.error(r.message);
-    if (r.kind === "credit") {
-      toast.success(`รับ ${r.amount} เหรียญจากโค้ด ${r.code} แล้ว!`);
-      qc.invalidateQueries({ queryKey: ["wallet"] });
-      qc.invalidateQueries({ queryKey: ["ledger"] });
-      setCode("");
-    } else {
-      sessionStorage.setItem("cb_discount_code", r.code);
-      toast.success(`โค้ดลด ฿${r.amount} พร้อมใช้ เลือกแพ็กเกจแล้วไปชำระเงินได้เลย`);
+    try {
+      const r = await redeem({ data: { code: code.trim() } });
+      if (!r.ok) return toast.error(r.message);
+      if (r.kind === "credit") {
+        toast.success(`รับ ${r.amount} เหรียญจากโค้ด ${r.code} แล้ว!`);
+        qc.invalidateQueries({ queryKey: ["wallet"] });
+        qc.invalidateQueries({ queryKey: ["ledger"] });
+        setCode("");
+      } else {
+        sessionStorage.setItem("cb_discount_code", r.code);
+        toast.success(`โค้ดลด ฿${r.amount} พร้อมใช้ เลือกแพ็กเกจแล้วไปชำระเงินได้เลย`);
+      }
+    } catch {
+      toast.error("เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function doBorrow() {
-    const r = await borrow();
-    if (!r.ok) return toast.error(r.message);
-    toast.success(`ยืมฉุกเฉิน ${r.amount} เหรียญแล้ว เติมครั้งหน้าจะหักคืนอัตโนมัติ`);
-    qc.invalidateQueries({ queryKey: ["wallet"] });
-    qc.invalidateQueries({ queryKey: ["ledger"] });
+    setBorrowBusy(true);
+    try {
+      const r = await borrow();
+      if (!r.ok) return toast.error(r.message);
+      toast.success(`ยืมฉุกเฉิน ${r.amount} เหรียญแล้ว เติมครั้งหน้าจะหักคืนอัตโนมัติ`);
+      qc.invalidateQueries({ queryKey: ["wallet"] });
+      qc.invalidateQueries({ queryKey: ["ledger"] });
+    } catch {
+      toast.error("เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง");
+    } finally {
+      setBorrowBusy(false);
+    }
   }
 
   function buy(id: string) {
@@ -104,11 +116,7 @@ function WalletPage() {
         </section>
       )}
 
-      {hasPending && user && (
-        <Button asChild variant="gold" className="mb-4 w-full">
-          <Link to="/context" search={{ resume: true }}>กลับไปทำรายการค้างต่อ</Link>
-        </Button>
-      )}
+      {user && <div className="mb-4 empty:hidden"><ResumePendingButton /></div>}
 
       {sale.data && (
         <div className="mb-4 flex items-center gap-3 rounded-lg bg-gradient-gold p-3 text-gold-foreground shadow-soft">
@@ -178,7 +186,7 @@ function WalletPage() {
               <p className="text-sm font-medium text-foreground">ยืมเหรียญฉุกเฉิน</p>
               <p className="text-xs text-muted-foreground">ยืมได้ {settings.data?.borrow_amount ?? 20} เหรียญ หักคืนอัตโนมัติตอนเติมครั้งถัดไป</p>
             </div>
-            <Button variant="gold" size="sm" onClick={doBorrow} disabled={(wallet.data?.borrowed ?? 0) > 0}>ยืมเลย</Button>
+            <Button variant="gold" size="sm" onClick={doBorrow} disabled={borrowBusy || (wallet.data?.borrowed ?? 0) > 0}>{borrowBusy ? "กำลังยืม..." : "ยืมเลย"}</Button>
           </section>
 
           {(orders.data?.length ?? 0) > 0 && (

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { SocialButtons } from "@/components/app/SocialButtons";
 import { useAuth } from "@/lib/auth";
 import hero from "@/assets/hero-girl-cat.webp";
+import { consumeAuthRedirect } from "@/lib/auth-redirect";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -24,7 +25,7 @@ function Splash() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!loading && user) navigate({ to: "/home", replace: true });
+    if (!loading && user) navigate({ to: consumeAuthRedirect(), replace: true });
   }, [user, loading, navigate]);
   return (
     <div className="min-h-screen bg-background">

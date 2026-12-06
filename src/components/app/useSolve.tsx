@@ -32,8 +32,10 @@ export function useSolve() {
       qc.invalidateQueries({ queryKey: ["free-quota"] });
       qc.invalidateQueries({ queryKey: ["wallet"] });
       if (!res.ok) {
-        if (res.error === "needs_account") setGate({ kind: "account", message: res.message });
-        else if (res.error === "insufficient") setGate({ kind: "insufficient", need: res.need ?? 0, balance: res.balance ?? 0, input });
+        if (res.error === "needs_account") {
+          pendingRequest.set(input);
+          setGate({ kind: "account", message: res.message });
+        } else if (res.error === "insufficient") setGate({ kind: "insufficient", need: res.need ?? 0, balance: res.balance ?? 0, input });
         else toast.error(res.message);
         return null;
       }
@@ -83,7 +85,7 @@ export function useSolve() {
         {gate?.kind === "account" && (
           <div className="grid gap-2">
             <Button asChild variant="hero" size="lg">
-              <Link to="/auth" search={{ redirect: "/home" }}>สมัครฟรี รับ 20 เหรียญ</Link>
+              <Link to="/auth" search={{ redirect: "/wallet" }}>สมัครฟรี แล้วทำรายการต่อ</Link>
             </Button>
             <Button variant="ghost" onClick={() => setGate(null)}>ไว้ทีหลัง</Button>
           </div>

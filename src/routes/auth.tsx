@@ -13,10 +13,7 @@ import { SocialButtons } from "@/components/app/SocialButtons";
 import { useAuth } from "@/lib/auth";
 import { clearSignInIntent, markSignInIntent } from "@/lib/auth";
 import mascot from "@/assets/mascot.webp";
-
-function safePath(p: string | undefined) {
-  return p && p.startsWith("/") && !p.startsWith("//") ? p : "/home";
-}
+import { safeAuthPath } from "@/lib/auth-redirect";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>): { redirect?: string } =>
@@ -48,7 +45,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
-  const target = safePath(redirect);
+  const target = safeAuthPath(redirect);
 
   useEffect(() => {
     if (user) navigate({ to: target, replace: true });
@@ -109,7 +106,7 @@ function AuthPage() {
         <>
           {mode !== "forgot" && (
             <>
-              <SocialButtons />
+              <SocialButtons redirectPath={target} />
               <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="h-px flex-1 bg-border" /> หรือใช้อีเมล <span className="h-px flex-1 bg-border" />
               </div>

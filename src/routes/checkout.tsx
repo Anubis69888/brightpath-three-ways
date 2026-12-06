@@ -16,7 +16,8 @@ import { useAuth } from "@/lib/auth";
 import { useFlashSale, usePackages } from "@/lib/queries";
 import { createOrder, getOrderPayment, redeemCode, requestRefund, submitSlip } from "@/lib/wallet.functions";
 import { applyDiscount, flashPrice } from "@/lib/rules";
-import { pendingRequest } from "@/lib/guest";
+import { ResumePendingButton } from "@/components/app/ResumePendingButton";
+import { DataError } from "@/components/app/DataStatus";
 import { cn } from "@/lib/utils";
 
 type Search = { pkg?: string; order?: string };
@@ -81,6 +82,7 @@ function NewOrder({ pkgId }: { pkgId?: string }) {
 
   const pkg = packages.data?.find((p) => p.id === pkgId);
   if (packages.isLoading) return <MobileShell nav={false}><BrandLoader /></MobileShell>;
+  if (packages.isError) return <MobileShell nav={false}><DataError retry={() => void packages.refetch()} /></MobileShell>;
   if (!pkg) {
     return (
       <MobileShell nav={false}>
@@ -94,24 +96,36 @@ function NewOrder({ pkgId }: { pkgId?: string }) {
 
   async function applyCode() {
     if (!code.trim()) return;
-    const r = await check({ data: { code: code.trim() } });
-    if (!r.ok) return toast.error(r.message);
-    if (r.kind !== "discount") {
-      toast.success(`โค้ดนี้ให้ ${r.amount} เหรียญฟรี เข้ากระเป๋าแล้ว`);
-      setCode("");
-      return;
+    setBusy(true);
+    try {
+      const r = await check({ data: { code: code.trim() } });
+      if (!r.ok) return toast.error(r.message);
+      if (r.kind !== "discount") {
+        toast.success(`โค้ดนี้ให้ ${r.amount} เหรียญฟรี เข้ากระเป๋าแล้ว`);
+        setCode("");
+        return;
+      }
+      setDiscount({ code: r.code, amount: r.amount });
+      toast.success(`ลด ฿${r.amount}`);
+    } catch {
+      toast.error("เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง");
+    } finally {
+      setBusy(false);
     }
-    setDiscount({ code: r.code, amount: r.amount });
-    toast.success(`ลด ฿${r.amount}`);
   }
 
   async function confirm() {
     setBusy(true);
-    const r = await create({ data: { packageId: pkg!.id, method, ...(discount ? { code: discount.code } : {}) } });
-    setBusy(false);
-    if (!r.ok) return toast.error(r.message);
-    sessionStorage.removeItem("cb_discount_code");
-    navigate({ to: "/checkout", search: { order: r.orderId }, replace: true });
+    try {
+      const r = await create({ data: { packageId: pkg!.id, method, ...(discount ? { code: discount.code } : {}) } });
+      if (!r.ok) return toast.error(r.message);
+      sessionStorage.removeItem("cb_discount_code");
+      navigate({ to: "/checkout", search: { order: r.orderId }, replace: true });
+    } catch {
+      toast.error("สร้างรายการชำระเงินไม่สำเร็จ ลองใหม่อีกครั้ง");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -183,6 +197,7 @@ function PayOrder({ orderId }: { orderId: string }) {
   }, [status, qc]);
 
   if (q.isLoading) return <MobileShell nav={false}><BrandLoader /></MobileShell>;
+  if (q.isError) return <MobileShell nav={false}><DataError retry={() => void q.refetch()} /></MobileShell>;
   if (!q.data) {
     return (
       <MobileShell nav={false}>
@@ -194,27 +209,30 @@ function PayOrder({ orderId }: { orderId: string }) {
   const { order, payload, payeeName } = q.data;
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
+    const input = e.target;
+    const f = input.files?.[0];
     if (!f || !user) return;
     if (!f.type.startsWith("image/")) return toast.error("แนบไฟล์รูปภาพสลิปเท่านั้น");
     if (f.size > 5 * 1024 * 1024) return toast.error("ไฟล์ใหญ่เกิน 5MB");
     setUploading(true);
-    const ext = f.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-    const path = `${user.id}/${order.id}-${Date.now()}.${ext}`;
-    const up = await supabase.storage.from("slips").upload(path, f, { contentType: f.type });
-    if (up.error) {
+    try {
+      const ext = f.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const path = `${user.id}/${order.id}-${Date.now()}.${ext}`;
+      const up = await supabase.storage.from("slips").upload(path, f, { contentType: f.type });
+      if (up.error) return toast.error("อัปโหลดสลิปไม่สำเร็จ");
+      const r = await sendSlip({ data: { orderId: order.id, slipPath: path } });
+      if (!r.ok) { q.refetch(); return toast.error(r.message); }
+      toast.success(r.message);
+      q.refetch();
+    } catch {
+      toast.error("เชื่อมต่อไม่สำเร็จ ลองส่งสลิปอีกครั้ง");
+    } finally {
       setUploading(false);
-      return toast.error("อัปโหลดสลิปไม่สำเร็จ");
+      input.value = "";
     }
-    const r = await sendSlip({ data: { orderId: order.id, slipPath: path } });
-    setUploading(false);
-    if (!r.ok) { q.refetch(); return toast.error(r.message); }
-    toast.success(r.message);
-    q.refetch();
   }
 
   if (order.status === "paid" || order.status === "refund_requested" || order.status === "refunded") {
-    const hasPending = !!pendingRequest.get();
     return (
       <MobileShell nav={false}>
         <div className="animate-pop flex flex-col items-center pt-10 text-center">
@@ -224,11 +242,8 @@ function PayOrder({ orderId }: { orderId: string }) {
           {order.status !== "refunded" && <p className="mt-3 flex items-center gap-1 font-display text-3xl text-primary"><Coins className="size-7 text-gold" /> +{order.coins.toLocaleString()}</p>}
           {order.status === "refund_requested" && <p className="mt-2 text-xs text-muted-foreground">ส่งคำขอคืนเงินแล้ว รอทีมงานตรวจสอบ</p>}
           <div className="mt-8 grid w-full gap-2">
-            {hasPending ? (
-              <Button asChild variant="hero" size="xl"><Link to="/context" search={{ resume: true }}>กลับไปทำรายการค้างต่อ</Link></Button>
-            ) : (
-              <Button asChild variant="hero" size="xl"><Link to="/home">กลับหน้าหลัก</Link></Button>
-            )}
+            <ResumePendingButton />
+            <Button asChild variant="soft"><Link to="/home">กลับหน้าหลัก</Link></Button>
             <Button asChild variant="soft"><Link to="/wallet">ดูกระเป๋าเครดิต</Link></Button>
             {order.status === "paid" && (
               <Button variant="ghost" size="sm" onClick={async () => { const r = await refund({ data: { orderId: order.id } }); if (r.ok) { toast.success("ส่งคำขอคืนเงินแล้ว"); q.refetch(); } else toast.error(r.message); }}>

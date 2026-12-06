@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/app/PageHeader";
 import { Chip } from "@/components/app/Chip";
 import { SignInCard } from "@/components/app/SignInCard";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
 import { useSessionActions, useSessions } from "@/lib/queries";
@@ -75,7 +76,7 @@ function Vault() {
         <div className="surface py-12 text-center">
           <Glyph e={tab === "saved" ? "📚" : "🕊️"} size="lg" className="mx-auto" />
           <p className="mt-2 text-sm text-muted-foreground">
-            {tab === "saved" ? "ยังไม่มีสูตรที่เก็บไว้ กด “เก็บเข้าคลัง” ในหน้าคำตอบได้เลย" : "ยังไม่มีประวัติ"}
+            {q.trim() ? "ไม่พบรายการที่ค้นหา ลองใช้คำอื่นหรือล้างคำค้น" : cat !== "ทั้งหมด" ? "ยังไม่มีรายการในหมวดนี้" : tab === "saved" ? "ยังไม่มีสูตรที่เก็บไว้ กด “เก็บเข้าคลัง” ในหน้าคำตอบได้เลย" : "ยังไม่มีประวัติ"}
           </p>
         </div>
       ) : (
@@ -97,7 +98,13 @@ function Vault() {
                 <Button size="sm" variant={s.rating === "not" ? "destructive" : "ghost"} onClick={() => actions.update(s, { rating: "not" })}><ThumbsDown /> ไม่ได้ผล</Button>
                 <span className="flex-1" />
                 <Button size="sm" variant="ghost" onClick={() => actions.update(s, { saved: !s.saved })}>{s.saved ? "เอาออก" : "เก็บ"}</Button>
-                <Button size="icon" variant="ghost" className="size-8" onClick={() => actions.remove(s)} aria-label="ลบ"><Trash2 /></Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild><Button size="icon" variant="ghost" className="size-8" aria-label="ลบ"><Trash2 /></Button></AlertDialogTrigger>
+                  <AlertDialogContent className="max-w-sm rounded-lg">
+                    <AlertDialogHeader><AlertDialogTitle>ลบรายการนี้ถาวร?</AlertDialogTitle><AlertDialogDescription>คำถามและคำตอบ “{s.title}” จะหายไปและกู้คืนไม่ได้</AlertDialogDescription></AlertDialogHeader>
+                    <AlertDialogFooter><AlertDialogCancel>ยกเลิก</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => actions.remove(s)}>ลบถาวร</AlertDialogAction></AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
             </div>
           ))}

@@ -11,7 +11,6 @@ import { SignInCard } from "@/components/app/SignInCard";
 import { ChoiceCard } from "@/components/app/Chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/lib/auth";
 import { useIsAdmin, useProfile, useWallet } from "@/lib/queries";
@@ -54,7 +53,7 @@ function Profile() {
     if (profile.data) setName(profile.data.display_name ?? "");
   }, [profile.data]);
 
-  async function update(patch: { display_name?: string; tone?: string; notify_enabled?: boolean }) {
+  async function update(patch: { display_name?: string; tone?: string }) {
     if (!user) return;
     const { error } = await supabase.from("profiles").update(patch).eq("id", user.id);
     if (error) return toast.error("บันทึกไม่สำเร็จ");
@@ -154,7 +153,7 @@ function Profile() {
         </Link>
         <div className="flex items-center gap-3 px-4 py-3.5">
           <Bell className="size-5 text-primary" /><span className="flex-1 text-sm text-foreground">การแจ้งเตือน</span>
-          <Switch checked={p?.notify_enabled ?? true} onCheckedChange={(v) => update({ notify_enabled: v })} />
+          <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground">เร็ว ๆ นี้</span>
         </div>
         {isAdmin.data && (
           <Link to="/admin" className="flex items-center gap-3 px-4 py-3.5">

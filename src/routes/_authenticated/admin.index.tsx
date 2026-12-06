@@ -9,6 +9,7 @@ import { AdminPageHeader, Panel } from "@/components/admin/AdminUI";
 import { adminAnalytics } from "@/lib/admin.functions";
 import { SCENARIOS } from "@/lib/types";
 import { Chip } from "@/components/app/Chip";
+import { DataError } from "@/components/app/DataStatus";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({ meta: [
@@ -40,6 +41,7 @@ function Analytics() {
         actions={[1, 7, 30, 90].map((n) => <Chip key={n} active={days === n} onClick={() => setDays(n)}>{n === 1 ? "วันนี้" : `${n} วัน`}</Chip>)} />
 
       {q.isLoading && <InlineLoader label="กำลังคำนวณสถิติ..." />}
+      {q.isError && <DataError retry={() => void q.refetch()} />}
       {d && d.pendingSlips > 0 && (
         <Link to="/admin/packages" className="flex items-center gap-3 rounded-2xl border border-gold/40 bg-gold/15 p-4 text-sm text-gold-foreground transition-colors hover:bg-gold/25">
           <FileClock className="size-5 shrink-0" /><span className="flex-1">มีสลิปรอคุณดู <b>{d.pendingSlips}</b> รายการ</span><ChevronRight className="size-4" />

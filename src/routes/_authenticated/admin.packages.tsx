@@ -1,4 +1,5 @@
 import { InlineLoader } from "@/components/app/BrandLoader";
+import { DataError } from "@/components/app/DataStatus";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,10 +29,10 @@ export const Route = createFileRoute("/_authenticated/admin/packages")({
 function PackagesAdmin() {
   const qc = useQueryClient();
   const review = useServerFn(adminReviewOrder);
-  const pkgs = useQuery({ queryKey: ["admin-pkgs"], queryFn: async () => (await supabase.from("packages").select("*").order("sort")).data ?? [] });
-  const sales = useQuery({ queryKey: ["admin-sales"], queryFn: async () => (await supabase.from("flash_sales").select("*").order("created_at")).data ?? [] });
-  const codes = useQuery({ queryKey: ["admin-codes"], queryFn: async () => (await supabase.from("promo_codes").select("*").order("created_at", { ascending: false })).data ?? [] });
-  const orders = useQuery({ queryKey: ["admin-orders"], queryFn: async () => (await supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(100)).data ?? [] });
+  const pkgs = useQuery({ queryKey: ["admin-pkgs"], queryFn: async () => { const r = await supabase.from("packages").select("*").order("sort"); if (r.error) throw r.error; return r.data; } });
+  const sales = useQuery({ queryKey: ["admin-sales"], queryFn: async () => { const r = await supabase.from("flash_sales").select("*").order("created_at"); if (r.error) throw r.error; return r.data; } });
+  const codes = useQuery({ queryKey: ["admin-codes"], queryFn: async () => { const r = await supabase.from("promo_codes").select("*").order("created_at", { ascending: false }); if (r.error) throw r.error; return r.data; } });
+  const orders = useQuery({ queryKey: ["admin-orders"], queryFn: async () => { const r = await supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(100); if (r.error) throw r.error; return r.data; } });
   const [nc, setNc] = useState({ code: "", kind: "discount", amount: 50, max_uses: 100 });
   const [np, setNp] = useState({ name: "", coins: 100, price_thb: 49, kind: "topup" });
   const inv = (k: string) => qc.invalidateQueries({ queryKey: [k] });
@@ -41,8 +42,9 @@ function PackagesAdmin() {
     if (error) toast.error("บันทึกไม่สำเร็จ"); else inv(q);
   }
   async function viewSlip(path: string) {
-    const { data } = await supabase.storage.from("slips").createSignedUrl(path, 300);
-    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+    const { data, error } = await supabase.storage.from("slips").createSignedUrl(path, 300);
+    if (error || !data?.signedUrl) return toast.error("เปิดสลิปไม่สำเร็จ ลองใหม่อีกครั้ง");
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   }
   async function act(orderId: string, action: "approve" | "reject" | "refund" | "deny_refund") {
     const r = await review({ data: { orderId, action } });
@@ -61,7 +63,8 @@ function PackagesAdmin() {
       <Panel icon={Receipt} title="รายการชำระเงิน" hint={needsAction ? `มี ${needsAction} รายการรอคุณ` : "ไม่มีรายการค้าง"} count={orderList.length} tone={needsAction ? "warn" : undefined}>
         <div className="grid gap-2">
           {orders.isLoading && <InlineLoader />}
-          {!orders.isLoading && orderList.length === 0 && <EmptyNote>ยังไม่มีรายการชำระเงิน</EmptyNote>}
+          {orders.isError && <DataError retry={() => void orders.refetch()} />}
+          {!orders.isLoading && !orders.isError && orderList.length === 0 && <EmptyNote>ยังไม่มีรายการชำระเงิน</EmptyNote>}
           {orderList.map((o) => {
             const st = ORDER_STATUS[o.status];
             return (
@@ -85,6 +88,7 @@ function PackagesAdmin() {
       <Panel icon={Package} title="แพ็กเกจเหรียญ" hint="แก้แล้วกดที่อื่นเพื่อบันทึก" count={pkgs.data?.length} defaultOpen={false}>
         <div className="grid gap-2">
           {pkgs.isLoading && <InlineLoader />}
+          {pkgs.isError && <DataError retry={() => void pkgs.refetch()} />}
           {(pkgs.data ?? []).map((p) => (
             <ItemRow key={p.id} title={p.name} meta={`${p.coins} เหรียญ · ฿${p.price_thb}${p.badge ? ` · ${p.badge}` : ""}`}
               aside={<StatusPill tone={p.active ? "ok" : "muted"}>{p.active ? "เปิดขาย" : "ปิดอยู่"}</StatusPill>}>
@@ -104,14 +108,22 @@ function PackagesAdmin() {
               <Field label="ราคา (บาท)"><Input type="number" value={np.price_thb} onChange={(e) => setNp({ ...np, price_thb: +e.target.value })} /></Field>
               <Field label="ประเภท"><select className={sel} value={np.kind} onChange={(e) => setNp({ ...np, kind: e.target.value })}><option value="topup">เติมรายครั้ง</option><option value="bundle">แพ็กช่วงชีวิต</option></select></Field>
             </div>
-            <Button className="mt-3" onClick={async () => { if (!np.name) return; await supabase.from("packages").insert({ ...np, sort: 99 }); inv("admin-pkgs"); setNp({ ...np, name: "" }); }}>เพิ่มแพ็กเกจ</Button>
+            <Button className="mt-3" onClick={async () => {
+              if (!np.name.trim() || np.coins <= 0 || np.price_thb < 0) return toast.error("กรอกชื่อ จำนวนเหรียญ และราคาให้ถูกต้อง");
+              const { error } = await supabase.from("packages").insert({ ...np, name: np.name.trim(), sort: 99 });
+              if (error) return toast.error("เพิ่มแพ็กเกจไม่สำเร็จ ข้อมูลเดิมยังอยู่");
+              toast.success("เพิ่มแพ็กเกจแล้ว");
+              inv("admin-pkgs");
+              setNp({ ...np, name: "" });
+            }}>เพิ่มแพ็กเกจ</Button>
           </ItemRow>
         </div>
       </Panel>
 
       <Panel icon={Zap} title="ลดราคาช่วงเวลา" hint="Flash Sale" count={sales.data?.length} defaultOpen={false}>
         <div className="grid gap-2">
-          {(sales.data ?? []).length === 0 && !sales.isLoading && <EmptyNote>ยังไม่มีโปรลดราคา</EmptyNote>}
+          {sales.isError && <DataError retry={() => void sales.refetch()} />}
+          {(sales.data ?? []).length === 0 && !sales.isLoading && !sales.isError && <EmptyNote>ยังไม่มีโปรลดราคา</EmptyNote>}
           {(sales.data ?? []).map((s) => (
             <ItemRow key={s.id} title={s.title} meta={`ลด ${s.discount_percent}% · ถึง ${when(s.ends_at)}`} aside={<StatusPill tone={s.active ? "ok" : "muted"}>{s.active ? "เปิด" : "ปิด"}</StatusPill>}>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -128,7 +140,8 @@ function PackagesAdmin() {
 
       <Panel icon={TicketPercent} title="โค้ดส่วนลดและแจกเหรียญ" count={codes.data?.length} defaultOpen={false}>
         <div className="grid gap-2">
-          {(codes.data ?? []).length === 0 && !codes.isLoading && <EmptyNote>ยังไม่มีโค้ด</EmptyNote>}
+          {codes.isError && <DataError retry={() => void codes.refetch()} />}
+          {(codes.data ?? []).length === 0 && !codes.isLoading && !codes.isError && <EmptyNote>ยังไม่มีโค้ด</EmptyNote>}
           {(codes.data ?? []).map((c) => (
             <ItemRow key={c.code} title={<span className="font-mono tracking-wide">{c.code}</span>} meta={`${c.kind === "discount" ? `ลด ฿${c.amount}` : `แจก ${c.amount} เหรียญ`} · ใช้แล้ว ${c.used_count}/${c.max_uses}`}
               aside={<StatusPill tone={c.active ? "ok" : "muted"}>{c.active ? "ใช้ได้" : "ปิด"}</StatusPill>}>

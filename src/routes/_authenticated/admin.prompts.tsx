@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { DataError } from "@/components/app/DataStatus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +35,7 @@ function PromptController() {
   const settings = useAdminSettings();
   const prompts = useQuery({
     queryKey: ["admin-prompts"],
-    queryFn: async () => (await supabase.from("prompts").select("*").order("key")).data ?? [],
+    queryFn: async () => { const r = await supabase.from("prompts").select("*").order("key"); if (r.error) throw r.error; return r.data; },
   });
   const [form, setForm] = useState<Settings | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -72,11 +73,11 @@ function PromptController() {
     <div className="grid gap-4">
       <AdminPageHeader eyebrow="ตั้งค่า AI" title="คำสั่ง โมเดล และราคา" hint="ตั้งค่าส่วนไหนแล้วกดบันทึกด้านล่าง มีผลทันที" />
 
-      {!settings.isLoading && !settings.data && <EmptyNote>ยังไม่มีค่าตั้งต้นของแอป</EmptyNote>}
+      {settings.isError ? <DataError retry={() => void settings.refetch()} /> : !settings.isLoading && !settings.data && <EmptyNote>ยังไม่มีค่าตั้งต้นของแอป</EmptyNote>}
 
       <Panel icon={Bot} title="คำสั่งของ AI" hint="กดแต่ละข้อเพื่อเปิดแก้ไข" count={prompts.data?.length}>
         <div className="grid gap-2">
-          {!prompts.isLoading && (prompts.data?.length ?? 0) === 0 && <EmptyNote>ยังไม่มีรายการคำสั่ง AI</EmptyNote>}
+          {prompts.isError ? <DataError retry={() => void prompts.refetch()} /> : !prompts.isLoading && (prompts.data?.length ?? 0) === 0 && <EmptyNote>ยังไม่มีรายการคำสั่ง AI</EmptyNote>}
           {(prompts.data ?? []).map((p) => {
             const dirty = drafts[p.key] !== p.system_prompt;
             return (

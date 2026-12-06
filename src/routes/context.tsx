@@ -16,10 +16,9 @@ import { pendingRequest } from "@/lib/guest";
 import { SCENARIOS, type SolveInput } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { VoiceButton } from "@/components/app/VoiceButton";
-import type { AnswerFormat } from "@/lib/answer-formats";
 import { topicFor, tagsFor } from "@/lib/topic-tags";
 
-type Search = { scenario?: string; q?: string; resume?: boolean; answerFormat?: AnswerFormat };
+type Search = { scenario?: string; q?: string; resume?: boolean };
 
 export const Route = createFileRoute("/context")({
   validateSearch: (s: Record<string, unknown>): Search => {
@@ -27,7 +26,6 @@ export const Route = createFileRoute("/context")({
     if (typeof s["scenario"] === "string") out.scenario = s["scenario"];
     if (typeof s["q"] === "string") out.q = s["q"];
     if (s["resume"] === true || s["resume"] === "true") out.resume = true;
-    if (s["answerFormat"] === "standard" || s["answerFormat"] === "yes_no" || s["answerFormat"] === "quick") out.answerFormat = s["answerFormat"];
     return out;
   },
   head: () => ({
